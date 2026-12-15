@@ -9,6 +9,12 @@ import { Contacts, Setup, Sources } from './pages/ops';
 import { AiReview } from './pages/ai';
 import { CampaignDetail, Campaigns, PublicReport, ReportDetail, Reports } from './pages/work';
 
+// Apply a saved light/dark choice before the first paint (CSP blocks inline scripts).
+try {
+  const saved = localStorage.getItem('veer:theme');
+  if (saved === 'light' || saved === 'dark') document.documentElement.classList.add(saved);
+} catch { /* storage may be unavailable */ }
+
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const load = useCallback(() => {

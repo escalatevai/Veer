@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, fmtDate, fmtDay } from '../api';
-import { Badge, Bars, Card, Empty, ErrorBox, Field, KindBadge, LangBadge, Loading, Notice, Select, useCan, useLoad, useMe } from '../components';
+import { Badge, Bars, Card, Empty, ErrorBox, Field, KindBadge, LangBadge, Loading, Notice, PageHeader, Select, useCan, useLoad, useMe } from '../components';
 import { ReportView } from '../ReportView';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -23,7 +23,7 @@ export function Campaigns() {
   const compare = async () => { try { setCmpRes(await api('GET', `/campaigns/compare?ids=${cmp.join(',')}`)); setErr(null); } catch (e) { setErr((e as Error).message); } };
   return (
     <>
-      <h1>Campaigns</h1>
+      <PageHeader title="Campaigns" description="Shared folders for a client or topic: a query, hand-picked stories, tasks and reports in one place." />
       <ErrorBox message={err} />
       <Card>
         {list.loading ? <Loading /> : list.data.campaigns.length === 0 ? <Empty>No campaigns yet. A campaign is a shared folder: a search query plus any stories you add by hand, with tasks, notes and reports.</Empty> : (
@@ -85,9 +85,11 @@ export function CampaignDetail() {
 
   return (
     <>
-      <p><Link to="/campaigns">← Campaigns</Link></p>
-      <h1>{camp.name}</h1>
-      <p className="muted">{camp.client ?? 'No client'} · {c.data.stories} stories / {c.data.articles} articles {camp.query && <>· query <code>{camp.query}</code></>}</p>
+      <div className="mb-3"><Link to="/campaigns" className="inline-flex items-center gap-1 text-xs font-medium no-underline hover:underline">← Campaigns</Link></div>
+      <PageHeader
+        title={camp.name}
+        description={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{camp.client ?? 'No client'} <span>·</span> <span>{c.data.stories} stories / {c.data.articles} articles</span> {camp.query && <span className="flex items-center gap-1">· query <code>{camp.query}</code></span>}</span>}
+      />
       <ErrorBox message={err} />
       <div className="grid">
         <div>
@@ -168,7 +170,7 @@ export function Reports() {
   const [drafting, setDrafting] = useState(false);
   return (
     <>
-      <h1>Reports</h1>
+      <PageHeader title="Reports" description="Client-ready coverage reports with evidence classes and a clear approval trail." />
       <ErrorBox message={err} />
       <Card>
         {list.loading ? <Loading /> : list.data.reports.length === 0 ? <Empty>No reports yet.</Empty> : (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, fmtDate, fmtDay, qs, LANG_LABEL } from '../api';
-import { Badge, Card, Empty, ErrorBox, Field, Freshness, KindBadge, Loading, Notice, Select, useCan, useLoad, useMe } from '../components';
+import { Badge, Card, Empty, ErrorBox, Field, Freshness, KindBadge, Loading, Notice, PageHeader, Select, useCan, useLoad, useMe } from '../components';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -51,7 +51,7 @@ export function Sources() {
 
   return (
     <>
-      <h1>Sources</h1>
+      <PageHeader title="Sources" description="Outlets, RSS feeds and clippings. See what was captured, what failed, and which outlets have no feed." />
       <ErrorBox message={err} />
       {info && <Notice role="status">{info}</Notice>}
       <Card title="Capture status" actions={canRun && <Button variant="secondary" onClick={() => act(() => api('POST', '/capture/run'), (r) => `Checked ${r.feedsAttempted} feeds: ${r.itemsNew} new items, ${r.feedsFailed} failed.`)}>Run capture now</Button>}>
@@ -149,7 +149,7 @@ export function Contacts() {
 
   return (
     <>
-      <h1>Media contacts</h1>
+      <PageHeader title="Media contacts" description="Outlet contacts with provenance and verification dates. Personal data stays inside your workspace." />
       <Notice>{list.data?.disclaimer ?? 'Only what your team has entered.'} Contact details are personal data: record where each came from and keep it up to date.</Notice>
       <ErrorBox message={err} />
       <div className="card row">
@@ -237,7 +237,7 @@ export function Setup() {
 
   return (
     <>
-      <h1>Setup</h1>
+      <PageHeader title="Setup" description="Brands, team, roles, AI limits, webhooks, retention and the audit trail." />
       <ErrorBox message={err} />
       <Card title="Brands, competitors, spokespeople and topics">
         <p className="small muted">Give each entity every name people use for it: Bahasa Malaysia, English, Chinese, abbreviations. Reports use these for share of voice. <em>Excluded terms</em> remove look-alikes.</p>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, BellRing, CheckCircle2, FileText, Inbox, ListChecks, Newspaper, Search as SearchIcon } from 'lucide-react';
 import { api, fmtDate, qs, LANG_LABEL, KIND_LABEL } from '../api';
-import { Badge, Card, Empty, ErrorBox, Field, KindBadge, LangBadge, Loading, Notice, Select, SeverityBadge, Stat, useCan, useEvent, useLoad } from '../components';
+import { Badge, BrandMark, Card, Empty, ErrorBox, Field, KindBadge, LangBadge, Loading, Notice, PageHeader, Select, SeverityBadge, Stat, useCan, useEvent, useLoad, useMe } from '../components';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -21,25 +22,50 @@ export function Login({ onDone }: { onDone: () => void }) {
     catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   };
   return (
-    <main className="main" style={{ maxWidth: 420, margin: '10vh auto' }}>
-      <h1>Veer</h1>
-      <p className="muted">Malaysian media intelligence for PR teams: Bahasa Malaysia, English and Chinese coverage in one place.</p>
-      <form className="card stack" onSubmit={submit}>
-        {mode === 'signup' && <>
-          <Field id="n" label="Your name"><Input id="n" required value={f.name} onChange={set('name')} autoComplete="name" /></Field>
-          <Field id="w" label="Workspace (your team or agency)"><Input id="w" required value={f.workspace} onChange={set('workspace')} /></Field>
-        </>}
-        <Field id="e" label="Email"><Input id="e" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
-        <Field id="p" label={mode === 'signup' ? 'Password (10+ characters)' : 'Password'}>
-          <Input id="p" type="password" required minLength={mode === 'signup' ? 10 : 1} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
-        </Field>
-        <ErrorBox message={err} />
-        <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace'}</Button>
-        <Button type="button" variant="link" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr(null); }}>
-          {mode === 'login' ? 'First time here? Create the first workspace' : 'I already have an account'}
-        </Button>
-      </form>
-    </main>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4 md:p-8">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(700px_420px_at_12%_8%,rgba(20,184,166,.16),transparent_60%),radial-gradient(700px_420px_at_92%_92%,rgba(15,118,110,.10),transparent_60%)]" />
+      <div className="relative grid w-full max-w-[960px] overflow-hidden rounded-2xl border border-border bg-surface shadow-pop md:grid-cols-[1.05fr_1fr]">
+        <div className="hidden flex-col justify-between bg-[linear-gradient(150deg,#0f766e_0%,#115e59_45%,#0b3b3a_100%)] p-9 text-white md:flex">
+          <div className="flex items-center gap-2.5">
+            <BrandMark className="bg-white/15 shadow-none ring-1 ring-white/20" />
+            <span className="text-[15px] font-semibold tracking-tight">Veer</span>
+          </div>
+          <div className="space-y-4">
+            <h2 className="m-0 text-[26px] font-semibold leading-[1.25] tracking-tight text-white">Media intelligence,<br />calm and in one place.</h2>
+            <p className="m-0 max-w-[32ch] text-sm leading-relaxed text-white/75">Track coverage in Bahasa Malaysia, English and 中文. Spot crises early. Send reports clients trust.</p>
+            <ul className="m-0 list-none space-y-2.5 p-0 pt-2 text-sm text-white/85">
+              <li className="flex items-center gap-2.5"><CheckCircle2 className="h-4 w-4 shrink-0 text-teal-200" /> Search every language in one query</li>
+              <li className="flex items-center gap-2.5"><CheckCircle2 className="h-4 w-4 shrink-0 text-teal-200" /> Alerts that separate spikes from noise</li>
+              <li className="flex items-center gap-2.5"><CheckCircle2 className="h-4 w-4 shrink-0 text-teal-200" /> Reports marked measured, tagged or estimated</li>
+            </ul>
+          </div>
+          <p className="m-0 text-xs text-white/55">Built for PR and comms teams in Malaysia.</p>
+        </div>
+        <div className="flex flex-col justify-center p-7 sm:p-10">
+          <div className="mb-7 flex items-center gap-2.5 md:hidden">
+            <BrandMark />
+            <span className="text-[15px] font-semibold tracking-tight">Veer</span>
+          </div>
+          <h1 className="m-0 text-[22px] font-semibold tracking-tight">{mode === 'login' ? 'Welcome back' : 'Create your workspace'}</h1>
+          <p className="mb-6 mt-1.5 text-sm text-muted-foreground">{mode === 'login' ? 'Sign in to your Veer workspace.' : 'The first account becomes the workspace owner.'}</p>
+          <form className="stack" onSubmit={submit}>
+            {mode === 'signup' && <>
+              <Field id="n" label="Your name"><Input id="n" required value={f.name} onChange={set('name')} autoComplete="name" /></Field>
+              <Field id="w" label="Workspace (your team or agency)"><Input id="w" required value={f.workspace} onChange={set('workspace')} /></Field>
+            </>}
+            <Field id="e" label="Email"><Input id="e" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
+            <Field id="p" label={mode === 'signup' ? 'Password (10+ characters)' : 'Password'}>
+              <Input id="p" type="password" required minLength={mode === 'signup' ? 10 : 1} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+            </Field>
+            <ErrorBox message={err} />
+            <Button type="submit" disabled={busy} className="h-10 w-full">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace'}</Button>
+            <Button type="button" variant="link" className="h-auto w-full py-0 text-xs font-normal text-muted-foreground" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr(null); }}>
+              {mode === 'login' ? 'First time here? Create the first workspace' : 'I already have an account'}
+            </Button>
+          </form>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -52,30 +78,78 @@ export function Dashboard() {
   if (error) return <ErrorBox message={error} />;
   const d = data;
   const feedsOk = d.capture.feeds_enabled > 0 && d.capture.feeds_failing === 0 && d.capture.feeds_without_recent_success === 0;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const firstName = useMe().me.user.name.split(/\s+/)[0];
+  const today = new Date().toLocaleDateString('en-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return (
     <>
-      <h1>Dashboard</h1>
-      <div className="grid">
-        <Stat value={d.last_24h.stories} label="Unique stories, last 24h" />
-        <Stat value={d.open_alerts} label={`Open alerts${d.open_critical_alerts ? ` (${d.open_critical_alerts} critical)` : ''}`} tone={d.open_critical_alerts ? 'danger' : undefined} />
-        <Stat value={d.my_open_tasks} label="My open tasks" />
-        <Stat value={d.approvals_waiting_on_me} label="Approvals waiting on me" />
+      <PageHeader
+        title={`${greeting}, ${firstName}`}
+        description={`${today} · Here is what is happening across your coverage.`}
+        actions={<>
+          <Button asChild><Link to="/search"><SearchIcon className="h-4 w-4" /> Search coverage</Link></Button>
+          <Button asChild variant="secondary"><Link to="/reports"><FileText className="h-4 w-4" /> Reports</Link></Button>
+        </>}
+      />
+      <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat value={d.last_24h.stories} label="Unique stories · last 24h" icon={Newspaper} hint="Deduplicated across outlets" />
+        <Stat value={d.open_alerts} label="Open alerts" icon={BellRing} tone={d.open_critical_alerts ? 'danger' : undefined} hint={d.open_critical_alerts ? `${d.open_critical_alerts} critical` : 'Nothing critical'} />
+        <Stat value={d.my_open_tasks} label="My open tasks" icon={ListChecks} hint="Assigned to you" />
+        <Stat value={d.approvals_waiting_on_me} label="Approvals waiting on me" icon={Inbox} hint="Needs your decision" />
       </div>
-      <Card title="Capture health">
-        {d.capture.feeds_enabled === 0 ? (
-          <Notice>No feeds are enabled, so nothing is captured automatically. Add feed URLs in <Link to="/sources">Sources</Link>, or add clippings by hand. Results only reflect what has been captured.</Notice>
-        ) : (
-          <p>
-            <Badge tone={feedsOk ? 'ok' : 'warn'}>{feedsOk ? 'All feeds healthy' : 'Attention needed'}</Badge>{' '}
-            {d.capture.feeds_enabled} feeds enabled · {d.capture.feeds_failing} failing · {d.capture.feeds_without_recent_success} without a success in 6h · last run {fmtDate(d.capture.last_run_finished_at)}
-          </p>
-        )}
-      </Card>
-      <Card title="Open alerts" actions={<Link to="/alerts">All alerts</Link>}>
-        {alerts.data?.alerts.length ? alerts.data.alerts.map((a: any) => (
-          <div key={a.id} className="story"><SeverityBadge s={a.severity} /> <span className="title">{a.title}</span><div className="small muted">{fmtDate(a.triggered_at)} · {a.rule_name}</div></div>
-        )) : <Empty>No open alerts.</Empty>}
-      </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <Card
+            title="Open alerts"
+            description="Unresolved signals from your alert rules."
+            actions={<Button asChild variant="ghost" size="sm" className="h-8 px-2.5 text-primary"><Link to="/alerts">View all <ArrowRight className="h-3.5 w-3.5" /></Link></Button>}
+          >
+            {alerts.data?.alerts.length ? alerts.data.alerts.map((a: any) => (
+              <div key={a.id} className="story flex items-start gap-3">
+                <SeverityBadge s={a.severity} />
+                <div className="min-w-0 flex-1">
+                  <div className="title truncate">{a.title}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">{fmtDate(a.triggered_at)} · {a.rule_name}</div>
+                </div>
+                <ArrowRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              </div>
+            )) : <Empty><BellRing className="h-5 w-5 opacity-60" /> No open alerts. All quiet for now.</Empty>}
+          </Card>
+        </div>
+        <div>
+          <Card title="Capture health" description="Are your feeds arriving cleanly?">
+            {d.capture.feeds_enabled === 0 ? (
+              <Notice>No feeds are enabled, so nothing is captured automatically. Add feed URLs in <Link to="/sources">Sources</Link> or add clippings by hand.</Notice>
+            ) : (
+              <div className="space-y-3">
+                <Badge tone={feedsOk ? 'ok' : 'warn'}>{feedsOk ? 'All feeds healthy' : 'Attention needed'}</Badge>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg border border-border bg-surface-2/60 px-2 py-2.5"><div className="text-lg font-semibold tabular-nums">{d.capture.feeds_enabled}</div><div className="text-[11px] text-muted-foreground">Enabled</div></div>
+                  <div className="rounded-lg border border-border bg-surface-2/60 px-2 py-2.5"><div className="text-lg font-semibold tabular-nums">{d.capture.feeds_failing}</div><div className="text-[11px] text-muted-foreground">Failing</div></div>
+                  <div className="rounded-lg border border-border bg-surface-2/60 px-2 py-2.5"><div className="text-lg font-semibold tabular-nums">{d.capture.feeds_without_recent_success}</div><div className="text-[11px] text-muted-foreground">Quiet 6h+</div></div>
+                </div>
+                <div className="text-xs text-muted-foreground">Last run {fmtDate(d.capture.last_run_finished_at)}</div>
+              </div>
+            )}
+          </Card>
+          <Card title="Quick actions">
+            <div className="grid gap-1.5">
+              {([
+                ['/search', 'Search coverage', SearchIcon],
+                ['/campaigns', 'Open campaigns', FileText],
+                ['/ai', 'Review AI suggestions', BellRing],
+              ] as const).map(([to, label, Icon]) => (
+                <Link key={to} to={to} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground no-underline transition-colors hover:bg-surface-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span>
+                  <span className="flex-1">{label}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                </Link>
+              ))}
+            </div>
+          </Card>
+        </div>
+      </div>
     </>
   );
 }
@@ -117,7 +191,7 @@ export function Search() {
   const rows = res.data?.rows ?? [];
   return (
     <>
-      <h1>Search coverage</h1>
+      <PageHeader title="Search coverage" description="One query syntax across Bahasa Malaysia, English and 中文. Use OR for alternatives, quotes for exact phrases and -word to exclude." />
       <form className="card stack" onSubmit={run} role="search">
         <div className="row">
           <div className="field" style={{ flex: '3 1 320px' }}>
@@ -212,10 +286,10 @@ export function Alerts() {
 
   return (
     <>
-      <h1>Alerts</h1>
+      <PageHeader title="Alerts" description="Crisis signals from your rules, with an audit trail for every decision." />
       <ErrorBox message={err} />
-      <div className="flex flex-wrap gap-s2" style={{ marginBottom: 12 }}>
-        {['open', 'acknowledged', 'resolved'].map((s) => <Button size="sm" variant={status === s ? 'default' : 'outline'} className="rounded-full" key={s} aria-pressed={status === s} onClick={() => setStatus(s)}>{s}</Button>)}
+      <div className="mb-4 inline-flex rounded-xl border border-border bg-surface p-1 shadow-card">
+        {['open', 'acknowledged', 'resolved'].map((s) => <Button size="sm" variant={status === s ? 'default' : 'ghost'} className="h-8 rounded-lg px-3 capitalize" key={s} aria-pressed={status === s} onClick={() => setStatus(s)}>{s}</Button>)}
       </div>
       <Card>
         {list.loading ? <Loading /> : list.data.alerts.length === 0 ? <Empty>No {status} alerts.</Empty> : list.data.alerts.map((a: any) => (

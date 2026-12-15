@@ -10,13 +10,14 @@ export function ReportView({ s }: { s: any }) {
   const sov = s.coverage.share_of_voice;
   return (
     <article className="report">
-      <header>
-        <h1>{s.title}</h1>
-        <p className="muted">
+      <header className="mb-4 rounded-2xl border border-border bg-surface p-6 shadow-card">
+        <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Coverage report</div>
+        <h1 className="mb-2 text-[26px] font-semibold leading-tight tracking-tight">{s.title}</h1>
+        <p className="muted m-0 text-sm">
           {s.campaign ? `${s.campaign.name}${s.campaign.client ? ` · ${s.campaign.client}` : ''} · ` : ''}
           {fmtDay(s.period.from)} – {fmtDay(s.period.to)} (Malaysia Time) · Prepared by {s.prepared_by} · Generated {fmtDate(s.generated_at)}
         </p>
-        {s.query && <p className="small muted">Search scope: <code>{s.query}</code></p>}
+        {s.query && <p className="small muted mb-0 mt-2">Search scope: <code>{s.query}</code></p>}
       </header>
 
       {s.contains_demo_data && (
@@ -25,8 +26,8 @@ export function ReportView({ s }: { s: any }) {
       {s.summary && <section className="card"><h2 style={{ marginTop: 0 }}>Summary</h2><p style={{ whiteSpace: 'pre-wrap' }}>{s.summary}</p></section>}
 
       <section className="card panel measured">
-        <div className="kind">Measured · counted from captured articles</div>
-        <div className="grid" style={{ marginTop: 12 }}>
+        <div className="kind mb-3">Measured · counted from captured articles</div>
+        <div className="grid">
           <div className="stat"><div className="num">{m.stories}</div><div className="lbl">Unique stories</div></div>
           <div className="stat"><div className="num">{m.articles}</div><div className="lbl">Articles (incl. republished)</div></div>
           <div className="stat"><div className="num">{m.outlets}</div><div className="lbl">Outlets</div></div>

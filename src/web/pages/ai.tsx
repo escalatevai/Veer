@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, fmtDate } from '../api';
-import { Badge, Card, Empty, ErrorBox, LangBadge, Loading, Notice, Stat, useCan, useEvent, useLoad } from '../components';
+import { Activity, Bell, FileText, Layers } from 'lucide-react';
+import { Badge, Card, Empty, ErrorBox, LangBadge, Loading, Notice, PageHeader, Stat, useCan, useEvent, useLoad } from '../components';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -18,16 +19,16 @@ export function AiReview() {
   const s = st.data;
   return (
     <>
-      <h1>AI review</h1>
+      <PageHeader title="AI review" description="Review model suggestions before they affect any count or tag. Every decision stays with a person." />
       <Notice>AI output here is <strong>suggestion only</strong>. It is never counted as measured coverage, and never becomes a sentiment tag or a story merge until a person accepts it. Model self-rated confidence is not a calibrated probability.</Notice>
       <ErrorBox message={err} />
       {info && <Notice role="status">{info}</Notice>}
       {!s.enabled && <Notice>AI is switched off for this workspace. An owner can enable it in Setup after reviewing the data-handling note there.</Notice>}
-      <div className="grid">
-        <Stat value={`${s.used} / ${s.limit}`} label="AI units used today (UTC)" />
-        <Stat value={s.pending_merges} label="Duplicate suggestions to review" />
-        <Stat value={s.unprocessed_recent} label="Recent articles not yet processed" />
-        <Stat value={s.recent_failures} label="Model failures, last hour" tone={s.recent_failures ? 'danger' : undefined} />
+      <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat value={`${s.used} / ${s.limit}`} label="AI units used today (UTC)" icon={Activity} hint="Resets at 00:00 UTC" />
+        <Stat value={s.pending_merges} label="Duplicate suggestions to review" icon={Layers} hint="Accept or reject each pair" />
+        <Stat value={s.unprocessed_recent} label="Recent articles not yet processed" icon={FileText} hint="Waiting for the next run" />
+        <Stat value={s.recent_failures} label="Model failures, last hour" tone={s.recent_failures ? 'danger' : undefined} icon={Bell} hint={s.recent_failures ? 'Check recent calls below' : 'No failures'} />
       </div>
       <Card title="Run now" actions={canRun && <Button disabled={busy || !s.enabled} onClick={async () => { setBusy(true); setInfo(null); try { const r = await api('POST', '/ai/run'); setInfo(`Processed ${r.processed}: ${r.sentiment} sentiment suggestions, ${r.translated} translations, ${r.merge_suggestions} new duplicate suggestions.`); setErr(null); st.reload(); mg.reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>{busy ? 'Working…' : 'Process recent articles'}</Button>}>
         <p className="small muted">Runs automatically after each capture. Models: text <code>{s.models.text}</code>; embeddings <code>{s.models.embeddings}</code>. Duplicate threshold {s.merge_threshold} (uncalibrated; tune on your own labelled pairs). {!s.binding_available && 'The AI binding is not available on this deployment.'}</p>
