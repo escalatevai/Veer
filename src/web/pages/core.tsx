@@ -71,16 +71,17 @@ export function Login({ onDone }: { onDone: () => void }) {
 
 // ───────────── Dashboard ─────────────
 export function Dashboard() {
+  const { me } = useMe();
   const { data, error, loading, reload } = useLoad(() => api('GET', '/dashboard'), []);
   const alerts = useLoad(() => api('GET', '/alerts?status=open&limit=5'), []);
   useEvent(['alert.created', 'alert.updated', 'articles.new', 'capture.done'], () => { reload(); alerts.reload(); });
   if (loading) return <Loading />;
-  if (error) return <ErrorBox message={error} />;
+  if (error || !data) return <ErrorBox message={error ?? 'Could not load the dashboard'} />;
   const d = data;
   const feedsOk = d.capture.feeds_enabled > 0 && d.capture.feeds_failing === 0 && d.capture.feeds_without_recent_success === 0;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const firstName = useMe().me.user.name.split(/\s+/)[0];
+  const firstName = me.user.name.split(/\s+/)[0];
   const today = new Date().toLocaleDateString('en-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return (
     <>
@@ -136,9 +137,10 @@ export function Dashboard() {
           <Card title="Quick actions">
             <div className="grid gap-1.5">
               {([
-                ['/search', 'Search coverage', SearchIcon],
+                ['/briefing', 'Open daily briefing', Newspaper],
+                ['/approvals', 'Review approvals', CheckCircle2],
                 ['/campaigns', 'Open campaigns', FileText],
-                ['/ai', 'Review AI suggestions', BellRing],
+                ['/search', 'Search coverage', SearchIcon],
               ] as const).map(([to, label, Icon]) => (
                 <Link key={to} to={to} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground no-underline transition-colors hover:bg-surface-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span>
@@ -217,11 +219,11 @@ export function Search() {
         </div>
       </form>
 
-      {saved.data?.searches.length > 0 && (
+      {saved.data?.searches?.length ? (
         <div className="row" style={{ marginBottom: 16 }}><span className="muted small">Saved:</span>
           {saved.data.searches.map((s: any) => <Button size="sm" variant="outline" className="rounded-full" key={s.id} onClick={() => apply(s)}>{s.name}</Button>)}
         </div>
-      )}
+      ) : null}
 
       <ErrorBox message={res.error ?? msg} />
       {res.data?.warnings?.map((w: string) => <Notice key={w}>{w}</Notice>)}
@@ -287,12 +289,12 @@ export function Alerts() {
   return (
     <>
       <PageHeader title="Alerts" description="Crisis signals from your rules, with an audit trail for every decision." />
-      <ErrorBox message={err} />
+      <ErrorBox message={err ?? list.error ?? rules.error} />
       <div className="mb-4 inline-flex rounded-xl border border-border bg-surface p-1 shadow-card">
         {['open', 'acknowledged', 'resolved'].map((s) => <Button size="sm" variant={status === s ? 'default' : 'ghost'} className="h-8 rounded-lg px-3 capitalize" key={s} aria-pressed={status === s} onClick={() => setStatus(s)}>{s}</Button>)}
       </div>
       <Card>
-        {list.loading ? <Loading /> : list.data.alerts.length === 0 ? <Empty>No {status} alerts.</Empty> : list.data.alerts.map((a: any) => (
+        {list.loading ? <Loading /> : !list.data?.alerts?.length ? <Empty>No {status} alerts.</Empty> : list.data.alerts.map((a: any) => (
           <div className="story" key={a.id}>
             <div className="row"><SeverityBadge s={a.severity} /><span className="title">{a.title}</span></div>
             <div className="small muted">{fmtDate(a.triggered_at)} · rule “{a.rule_name}” ({a.rule_snapshot.type}: <code>{a.rule_snapshot.query}</code>)</div>
@@ -314,7 +316,7 @@ export function Alerts() {
 
       <h2>Rules</h2>
       <Card>
-        {rules.data?.rules.length ? (
+        {rules.data?.rules?.length ? (
           <Table>
             <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Type</TableHead><TableHead>Query</TableHead><TableHead>Severity</TableHead><TableHead>Thresholds</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>{rules.data.rules.map((r: any) => (

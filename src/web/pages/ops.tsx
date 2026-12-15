@@ -52,10 +52,10 @@ export function Sources() {
   return (
     <>
       <PageHeader title="Sources" description="Outlets, RSS feeds and clippings. See what was captured, what failed, and which outlets have no feed." />
-      <ErrorBox message={err} />
+      <ErrorBox message={err ?? status.error ?? outlets.error} />
       {info && <Notice role="status">{info}</Notice>}
       <Card title="Capture status" actions={canRun && <Button variant="secondary" onClick={() => act(() => api('POST', '/capture/run'), (r) => `Checked ${r.feedsAttempted} feeds: ${r.itemsNew} new items, ${r.feedsFailed} failed.`)}>Run capture now</Button>}>
-        {status.loading ? <Loading /> : (
+        {status.error ? <ErrorBox message={status.error} /> : status.loading || !status.data ? <Loading /> : (
           <>
             <p className="small muted">{status.data.note} {status.data.outlets_without_feed} outlets have no feed.</p>
             {status.data.feeds.length === 0 ? <Empty>No feeds configured yet. Use “Set feed” on an outlet below.</Empty> : (
@@ -72,7 +72,7 @@ export function Sources() {
 
       <Card title="Outlets">
         <p className="small muted">The starter list contains names and websites only. Nothing is marked verified until someone confirms it and records how. Audience figures are optional and feed only the clearly labelled <em>estimated</em> measure in reports.</p>
-        {outlets.loading ? <Loading /> : (
+        {outlets.error ? <ErrorBox message={outlets.error} /> : outlets.loading || !outlets.data ? <Loading /> : (
           <Table>
             <TableHeader><TableRow><TableHead>Outlet</TableHead><TableHead>Channel</TableHead><TableHead>Languages</TableHead><TableHead>Details</TableHead><TableHead>Feed</TableHead><TableHead>Audience (est.)</TableHead>{canEdit && <TableHead />}</TableRow></TableHeader>
             <TableBody>{outlets.data.outlets.map((o: any) => (
@@ -151,7 +151,7 @@ export function Contacts() {
     <>
       <PageHeader title="Media contacts" description="Outlet contacts with provenance and verification dates. Personal data stays inside your workspace." />
       <Notice>{list.data?.disclaimer ?? 'Only what your team has entered.'} Contact details are personal data: record where each came from and keep it up to date.</Notice>
-      <ErrorBox message={err} />
+      <ErrorBox message={err ?? list.error} />
       <div className="card row">
         <Field id="cq" label="Name, title or outlet"><Input id="cq" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
         <Field id="cb" label="Beat"><Input id="cb" value={beat} onChange={(e) => setBeat(e.target.value)} placeholder="e.g. property, 科技" /></Field>
@@ -160,7 +160,7 @@ export function Contacts() {
         {canManage && <Button asChild variant="secondary"><a href="/api/contacts/export.csv">Export CSV</a></Button>}
       </div>
       <Card title={list.data ? `${list.data.total} contacts` : 'Contacts'}>
-        {list.loading ? <Loading /> : list.data.contacts.length === 0 ? <Empty>No contacts match. Add the first below, with its source.</Empty> : (
+        {list.loading ? <Loading /> : !list.data?.contacts?.length ? <Empty>No contacts match. Add the first below, with its source.</Empty> : (
           <Table>
             <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Outlet</TableHead><TableHead>Beats</TableHead><TableHead>Languages</TableHead><TableHead>Source & verification</TableHead><TableHead>Last contact</TableHead></TableRow></TableHeader>
             <TableBody>{list.data.contacts.map((c: any) => (
@@ -238,7 +238,7 @@ export function Setup() {
   return (
     <>
       <PageHeader title="Setup" description="Brands, team, roles, AI limits, webhooks, retention and the audit trail." />
-      <ErrorBox message={err} />
+      <ErrorBox message={err ?? ents.error ?? members.error ?? audit.error} />
       <Card title="Brands, competitors, spokespeople and topics">
         <p className="small muted">Give each entity every name people use for it: Bahasa Malaysia, English, Chinese, abbreviations. Reports use these for share of voice. <em>Excluded terms</em> remove look-alikes.</p>
         {ents.data?.entities.length ? <Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Type</TableHead><TableHead>Also matched as</TableHead><TableHead>Excluding</TableHead><TableHead /></TableRow></TableHeader><TableBody>

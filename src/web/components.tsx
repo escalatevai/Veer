@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Bell, Command, FileText, FolderKanban, LayoutDashboard, Loader2, LogOut, Moon,
-  Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Users, type LucideIcon,
+  ArrowRight, Bell, CheckCircle2, Command, FileText, FolderKanban, LayoutDashboard, Loader2, LogOut, Moon,
+  Newspaper, Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Users, type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
 import { api, fmtDay, LANG_LABEL, KIND_LABEL } from './api';
@@ -229,7 +229,13 @@ function useRealtime(onToast: (t: { id: number; sev: string; text: string }) => 
 // ───────────── Navigation & shell ─────────────
 interface NavItem { to: string; label: string; icon: LucideIcon; min?: keyof typeof RANK; hint: string }
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
-  { label: 'Overview', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, hint: 'Workspace overview' }] },
+  {
+    label: 'Overview',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard, hint: 'Workspace overview' },
+      { to: '/briefing', label: 'Daily briefing', icon: Newspaper, hint: '24-hour coverage summary and AI draft' },
+    ],
+  },
   {
     label: 'Intelligence',
     items: [
@@ -243,6 +249,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { to: '/campaigns', label: 'Campaigns', icon: FolderKanban, hint: 'Shared folders, tasks and approvals' },
       { to: '/reports', label: 'Reports', icon: FileText, hint: 'Client-ready coverage reports' },
+      { to: '/approvals', label: 'Approvals', icon: CheckCircle2, hint: 'Review statements and reports in order' },
     ],
   },
   {

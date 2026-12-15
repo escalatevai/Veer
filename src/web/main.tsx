@@ -7,6 +7,8 @@ import { Layout, Loading, MeContext, type Me } from './components';
 import { Alerts, Dashboard, Login, Search } from './pages/core';
 import { Contacts, Setup, Sources } from './pages/ops';
 import { AiReview } from './pages/ai';
+import { Briefing } from './pages/briefing';
+import { Approvals } from './pages/approvals';
 import { CampaignDetail, Campaigns, PublicReport, ReportDetail, Reports } from './pages/work';
 
 // Apply a saved light/dark choice before the first paint (CSP blocks inline scripts).
@@ -34,6 +36,8 @@ function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
+            <Route path="briefing" element={<Briefing />} />
+            <Route path="approvals" element={<Approvals />} />
             <Route path="search" element={<Search />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="ai" element={<AiReview />} />

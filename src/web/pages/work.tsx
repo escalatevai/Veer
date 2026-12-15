@@ -24,9 +24,9 @@ export function Campaigns() {
   return (
     <>
       <PageHeader title="Campaigns" description="Shared folders for a client or topic: a query, hand-picked stories, tasks and reports in one place." />
-      <ErrorBox message={err} />
+      <ErrorBox message={err ?? list.error} />
       <Card>
-        {list.loading ? <Loading /> : list.data.campaigns.length === 0 ? <Empty>No campaigns yet. A campaign is a shared folder: a search query plus any stories you add by hand, with tasks, notes and reports.</Empty> : (
+        {list.loading ? <Loading /> : !list.data?.campaigns?.length ? <Empty>No campaigns yet. A campaign is a shared folder: a search query plus any stories you add by hand, with tasks, notes and reports.</Empty> : (
           <Table>
             <TableHeader><TableRow><TableHead aria-label="Compare" /><TableHead>Campaign</TableHead><TableHead>Client</TableHead><TableHead>Status</TableHead><TableHead>Stories</TableHead><TableHead>Open tasks</TableHead><TableHead>Pending approvals</TableHead></TableRow></TableHeader>
             <TableBody>{list.data.campaigns.map((c: any) => (
@@ -171,9 +171,9 @@ export function Reports() {
   return (
     <>
       <PageHeader title="Reports" description="Client-ready coverage reports with evidence classes and a clear approval trail." />
-      <ErrorBox message={err} />
+      <ErrorBox message={err ?? list.error} />
       <Card>
-        {list.loading ? <Loading /> : list.data.reports.length === 0 ? <Empty>No reports yet.</Empty> : (
+        {list.loading ? <Loading /> : !list.data?.reports?.length ? <Empty>No reports yet.</Empty> : (
           <Table><TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Campaign</TableHead><TableHead>Period</TableHead><TableHead>Status</TableHead><TableHead>By</TableHead></TableRow></TableHeader><TableBody>
             {list.data.reports.map((r: any) => <TableRow key={r.id}><TableCell><Link to={`/reports/${r.id}`}>{r.title}</Link></TableCell><TableCell>{r.campaign_name ?? '—'}</TableCell><TableCell className="small">{r.date_from} → {r.date_to}</TableCell><TableCell><Badge tone={r.status === 'published' ? 'ok' : r.status === 'approved' ? 'ok' : r.status === 'in_review' ? 'warn' : ''}>{r.status.replace('_', ' ')}</Badge></TableCell><TableCell>{r.created_by_name}</TableCell></TableRow>)}
           </TableBody></Table>

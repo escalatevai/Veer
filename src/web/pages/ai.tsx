@@ -34,7 +34,7 @@ export function AiReview() {
         <p className="small muted">Runs automatically after each capture. Models: text <code>{s.models.text}</code>; embeddings <code>{s.models.embeddings}</code>. Duplicate threshold {s.merge_threshold} (uncalibrated; tune on your own labelled pairs). {!s.binding_available && 'The AI binding is not available on this deployment.'}</p>
       </Card>
       <Card title="Possible duplicate stories (including across languages)">
-        {mg.loading ? <Loading /> : mg.data.merges.length === 0 ? <Empty>No suggestions waiting.</Empty> : mg.data.merges.map((m: any) => (
+        {mg.error ? <ErrorBox message={mg.error} /> : mg.loading ? <Loading /> : !mg.data?.merges?.length ? <Empty>No suggestions waiting.</Empty> : mg.data.merges.map((m: any) => (
           <div key={m.id} className="story">
             <div className="small muted">Similarity {Math.round(m.score * 100)}% · {m.model}</div>
             {[m.a, m.b].map((x: any, i: number) => <div key={i} className="row"><span className="title">{x.title}</span><span className="small">{x.outlet}</span><LangBadge l={x.language} /></div>)}
