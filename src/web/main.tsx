@@ -9,6 +9,7 @@ import { Contacts, Setup, Sources } from './pages/ops';
 import { AiReview } from './pages/ai';
 import { Briefing } from './pages/briefing';
 import { Approvals } from './pages/approvals';
+import { Tasks } from './pages/tasks';
 import { CampaignDetail, Campaigns, PublicReport, ReportDetail, Reports } from './pages/work';
 
 // Apply a saved light/dark choice before the first paint (CSP blocks inline scripts).
@@ -38,6 +39,7 @@ function App() {
             <Route index element={<Dashboard />} />
             <Route path="briefing" element={<Briefing />} />
             <Route path="approvals" element={<Approvals />} />
+            <Route path="tasks" element={<Tasks />} />
             <Route path="search" element={<Search />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="ai" element={<AiReview />} />

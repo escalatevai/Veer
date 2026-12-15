@@ -138,6 +138,7 @@ export function Dashboard() {
             <div className="grid gap-1.5">
               {([
                 ['/briefing', 'Open daily briefing', Newspaper],
+                ['/tasks', 'Open my tasks', ListChecks],
                 ['/approvals', 'Review approvals', CheckCircle2],
                 ['/campaigns', 'Open campaigns', FileText],
                 ['/search', 'Search coverage', SearchIcon],
@@ -321,9 +322,18 @@ export function Alerts() {
             <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Type</TableHead><TableHead>Query</TableHead><TableHead>Severity</TableHead><TableHead>Thresholds</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>{rules.data.rules.map((r: any) => (
               <TableRow key={r.id}>
-                <TableCell>{r.name} {!r.enabled && <Badge>paused</Badge>}</TableCell><TableCell>{r.type}</TableCell><TableCell><code>{r.query}</code></TableCell><TableCell><SeverityBadge s={r.severity} /></TableCell>
+                <TableCell>{r.name} {r.enabled ? <Badge tone="ok">active</Badge> : <Badge tone="warn">paused</Badge>}</TableCell><TableCell>{r.type}</TableCell><TableCell><code>{r.query}</code></TableCell><TableCell><SeverityBadge s={r.severity} /></TableCell>
                 <TableCell className="small">{r.effective_params ? `≥${r.effective_params.min_stories} stories & ≥${r.effective_params.multiplier}× normal per ${r.effective_params.window_minutes} min (baseline ${r.effective_params.baseline_days}d, cooldown ${r.effective_params.cooldown_minutes} min)` : 'every new story'}</TableCell>
-                <TableCell>{canRules && <Button variant="destructive" onClick={() => window.confirm('Delete this rule?') && act(() => api('DELETE', `/alerts/rules/${r.id}`))}>Delete</Button>}</TableCell>
+                <TableCell>
+                  {canRules && (
+                    <div className="flex items-center justify-end gap-2">
+                      <Button size="sm" variant="secondary" className="h-8" aria-label={r.enabled ? `Pause ${r.name}` : `Resume ${r.name}`} onClick={() => act(() => api('POST', `/alerts/rules/${r.id}/enabled`, { enabled: !r.enabled }))}>
+                        {r.enabled ? 'Pause' : 'Resume'}
+                      </Button>
+                      <Button size="sm" variant="destructive" className="h-8" aria-label={`Delete ${r.name}`} onClick={() => window.confirm('Delete this rule?') && act(() => api('DELETE', `/alerts/rules/${r.id}`))}>Delete</Button>
+                    </div>
+                  )}
+                </TableCell>
               </TableRow>))}</TableBody>
           </Table>
         ) : <Empty>No rules yet. Add a spike rule for sudden volume, or a keyword rule for priority topics (e.g. boikot, 3R terms).</Empty>}

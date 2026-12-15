@@ -73,6 +73,16 @@ alerts.put('/rules/:id', requireRole('manager'), async (c) => {
   return c.json({ ok: true });
 });
 
+/** Pause or resume a rule without editing or deleting it. Paused rules are skipped by the evaluator. */
+alerts.post('/rules/:id/enabled', requireRole('manager'), async (c) => {
+  const b = await body(c, z.object({ enabled: z.boolean() }));
+  const id = c.req.param('id');
+  const r = await c.env.DB.prepare('UPDATE alert_rules SET enabled=? WHERE id=? AND workspace_id=?').bind(b.enabled ? 1 : 0, id, c.get('wsId')).run();
+  if (!r.meta.changes) notFound();
+  await audit(c.env.DB, c.get('wsId'), actor(c), b.enabled ? 'alert_rule.resumed' : 'alert_rule.paused', 'alert_rule', id);
+  return c.json({ ok: true, enabled: b.enabled });
+});
+
 alerts.delete('/rules/:id', requireRole('manager'), async (c) => {
   const r = await c.env.DB.prepare('DELETE FROM alert_rules WHERE id=? AND workspace_id=?').bind(c.req.param('id'), c.get('wsId')).run();
   if (!r.meta.changes) notFound();

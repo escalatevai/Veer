@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Bell, CheckCircle2, Command, FileText, FolderKanban, LayoutDashboard, Loader2, LogOut, Moon,
+  ArrowRight, Bell, CheckCircle2, Command, FileText, FolderKanban, LayoutDashboard, ListChecks, Loader2, LogOut, Moon,
   Newspaper, Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Users, type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
@@ -247,6 +247,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Work',
     items: [
+      { to: '/tasks', label: 'Tasks', icon: ListChecks, hint: 'Tasks assigned to you across campaigns' },
       { to: '/campaigns', label: 'Campaigns', icon: FolderKanban, hint: 'Shared folders, tasks and approvals' },
       { to: '/reports', label: 'Reports', icon: FileText, hint: 'Client-ready coverage reports' },
       { to: '/approvals', label: 'Approvals', icon: CheckCircle2, hint: 'Review statements and reports in order' },
