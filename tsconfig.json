@@ -11,6 +11,8 @@
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/web/*"] },
     "types": ["@cloudflare/workers-types", "node"]
   },
   "include": ["src", "test"],

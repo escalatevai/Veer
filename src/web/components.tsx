@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { api, fmtDay, LANG_LABEL, KIND_LABEL } from './api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Card as UiCard } from '@/components/ui/card';
 
 // ───────────── Session ─────────────
 export interface Me {
@@ -29,7 +31,11 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
 
 // ───────────── Primitives ─────────────
 export const ErrorBox = ({ message }: { message?: string | null }) =>
-  message ? <div className="error" role="alert">{message}</div> : null;
+  message ? (
+    <Alert variant="destructive" className="my-s3 rounded-ui border-danger bg-surface text-danger">
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  ) : null;
 
 export const Loading = () => <p className="muted" role="status">Loading…</p>;
 
@@ -37,7 +43,7 @@ export const Empty = ({ children }: { children: ReactNode }) => <div className="
 
 export function Card({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <section className="card">
+    <UiCard className="mb-s4 gap-0 rounded-ui border-border bg-surface p-s4 shadow-none">
       {(title || actions) && (
         <div className="row between">
           {title && <h3 style={{ margin: 0 }}>{title}</h3>}
@@ -45,7 +51,7 @@ export function Card({ title, children, actions }: { title?: string; children: R
         </div>
       )}
       {children}
-    </section>
+    </UiCard>
   );
 }
 

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, fmtDate, qs, LANG_LABEL, KIND_LABEL } from '../api';
 import { Badge, Card, Empty, ErrorBox, Field, KindBadge, LangBadge, Loading, SeverityBadge, Stat, useCan, useEvent, useLoad } from '../components';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 // ───────────── Sign in / first-run ─────────────
 export function Login({ onDone }: { onDone: () => void }) {
@@ -21,18 +23,18 @@ export function Login({ onDone }: { onDone: () => void }) {
       <p className="muted">Malaysian media intelligence for PR teams: Bahasa Malaysia, English and Chinese coverage in one place.</p>
       <form className="card stack" onSubmit={submit}>
         {mode === 'signup' && <>
-          <Field id="n" label="Your name"><input id="n" required value={f.name} onChange={set('name')} autoComplete="name" /></Field>
-          <Field id="w" label="Workspace (your team or agency)"><input id="w" required value={f.workspace} onChange={set('workspace')} /></Field>
+          <Field id="n" label="Your name"><Input id="n" required value={f.name} onChange={set('name')} autoComplete="name" /></Field>
+          <Field id="w" label="Workspace (your team or agency)"><Input id="w" required value={f.workspace} onChange={set('workspace')} /></Field>
         </>}
-        <Field id="e" label="Email"><input id="e" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
+        <Field id="e" label="Email"><Input id="e" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
         <Field id="p" label={mode === 'signup' ? 'Password (10+ characters)' : 'Password'}>
-          <input id="p" type="password" required minLength={mode === 'signup' ? 10 : 1} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+          <Input id="p" type="password" required minLength={mode === 'signup' ? 10 : 1} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
         </Field>
         <ErrorBox message={err} />
-        <button className="primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace'}</button>
-        <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr(null); }}>
+        <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace'}</Button>
+        <Button type="button" variant="link" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr(null); }}>
           {mode === 'login' ? 'First time here? Create the first workspace' : 'I already have an account'}
-        </button>
+        </Button>
       </form>
     </main>
   );

@@ -19,11 +19,16 @@
     "dev:ai": "npm run build:web && wrangler dev"
   },
   "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
     "fast-xml-parser": "^4.5.0",
     "hono": "^4.6.0",
+    "lucide-react": "^1.92.0",
+    "radix-ui": "^1.8.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",
+    "tw-animate-css": "^1.5.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {

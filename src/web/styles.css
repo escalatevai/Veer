@@ -1,5 +1,6 @@
 /* Single source of truth for every value the UI uses. Components reference tokens only. */
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* Class-based dark mode variant, in addition to the system preference below. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -11,9 +12,12 @@
   --color-surface-2: #eef1f4;
   --color-border: #d8dde3;
   --color-text: #1a2129;
-  --color-muted: #56606b;
-  --color-accent: #0b6e6e;
-  --color-accent-text: #ffffff;
+  --color-muted: #eef1f4;
+  --color-muted-foreground: #56606b;
+  --color-primary: #0b6e6e;
+  --color-primary-foreground: #ffffff;
+  --color-accent: #eef1f4;
+  --color-accent-foreground: #1a2129;
   --color-danger: #b3261e;
   --color-warn: #8a5a00;
   --color-ok: #1b6e3a;
@@ -42,6 +46,26 @@
   --shadow-toast: 0 4px 16px rgba(0, 0, 0, .2);
 }
 
+/* shadcn/ui semantic names mapped onto the Veer palette. */
+@theme inline {
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-text);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-text);
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-text);
+  --color-secondary: var(--color-surface-2);
+  --color-secondary-foreground: var(--color-text);
+  --color-destructive: var(--color-danger);
+  --color-destructive-foreground: #ffffff;
+  --color-input: var(--color-border);
+  --color-ring: var(--color-primary);
+  --radius-sm: calc(var(--radius-ui) - 4px);
+  --radius-md: calc(var(--radius-ui) - 2px);
+  --radius-lg: var(--radius-ui);
+  --radius-xl: calc(var(--radius-ui) + 4px);
+}
+
 /* Dark tokens: follow the system setting, or an explicit .dark class. */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -50,9 +74,12 @@
     --color-surface-2: #242c35;
     --color-border: #343e49;
     --color-text: #e8ecf0;
-    --color-muted: #a2adb8;
-    --color-accent: #3cb4b4;
-    --color-accent-text: #08201f;
+    --color-muted: #242c35;
+    --color-muted-foreground: #a2adb8;
+    --color-primary: #3cb4b4;
+    --color-primary-foreground: #08201f;
+    --color-accent: #242c35;
+    --color-accent-foreground: #e8ecf0;
     --color-danger: #f2877f;
     --color-warn: #e0b04a;
     --color-ok: #6fcf8e;
@@ -71,9 +98,12 @@
   --color-surface-2: #242c35;
   --color-border: #343e49;
   --color-text: #e8ecf0;
-  --color-muted: #a2adb8;
-  --color-accent: #3cb4b4;
-  --color-accent-text: #08201f;
+  --color-muted: #242c35;
+  --color-muted-foreground: #a2adb8;
+  --color-primary: #3cb4b4;
+  --color-primary-foreground: #08201f;
+  --color-accent: #242c35;
+  --color-accent-foreground: #e8ecf0;
   --color-danger: #f2877f;
   --color-warn: #e0b04a;
   --color-ok: #6fcf8e;
@@ -93,11 +123,11 @@
     color: var(--color-text);
     font: 15px/1.5 var(--font-sans);
   }
-  a { color: var(--color-accent); }
+  a { color: var(--color-primary); }
   h1 { font-size: 1.5rem; margin: 0 0 var(--spacing-s4); }
   h2 { font-size: 1.15rem; margin: var(--spacing-s5) 0 var(--spacing-s3); }
   h3 { font-size: 1rem; margin: var(--spacing-s4) 0 var(--spacing-s2); }
-  :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
 }
 
 @layer components {
@@ -105,7 +135,7 @@
   .sidebar { @apply flex flex-col gap-s1 border-r border-border bg-surface p-s4; }
   .sidebar .brand { @apply mb-s3 text-[1.2rem] font-bold; }
   .sidebar a { @apply flex justify-between rounded-ui px-s3 py-s2 text-text no-underline; }
-  .sidebar a.active { @apply bg-accent text-accent-text; }
+  .sidebar a.active { @apply bg-primary text-primary-foreground; }
   .sidebar .spacer { @apply flex-1; }
   .main { @apply w-full min-w-0 max-w-[1200px] p-s5; }
   @media (max-width: 800px) {
@@ -120,25 +150,26 @@
   .row { @apply flex flex-wrap items-center gap-s3; }
   .row.between { @apply justify-between; }
   .stack > * + * { margin-top: var(--spacing-s3); }
-  .muted { color: var(--color-muted); }
+  .muted { color: var(--color-muted-foreground); }
   .small { font-size: 0.85rem; }
 
-  button, .btn { @apply cursor-pointer rounded-ui border border-border bg-surface-2 px-s4 py-s2 text-text; font: inherit; }
-  button:hover { border-color: var(--color-accent); }
-  button.primary { @apply border-accent bg-accent text-accent-text; }
+  /* Legacy element styles skip shadcn/ui components (they carry data-slot). */
+  button:not([data-slot]), .btn { @apply cursor-pointer rounded-ui border border-border bg-surface-2 px-s4 py-s2 text-text; font: inherit; }
+  button:not([data-slot]):hover { border-color: var(--color-primary); }
+  button.primary { @apply border-primary bg-primary text-primary-foreground; }
   button.danger { color: var(--color-danger); }
-  button:disabled { @apply cursor-not-allowed opacity-50; }
-  button.link { @apply border-0 bg-transparent p-0 text-accent underline; }
+  button:not([data-slot]):disabled { @apply cursor-not-allowed opacity-50; }
+  button.link { @apply border-0 bg-transparent p-0 text-primary underline; }
 
-  label { @apply mb-s1 block text-[0.85rem] text-muted; }
-  input, select, textarea { @apply w-full rounded-ui border border-border bg-surface px-s3 py-s2 text-text; font: inherit; }
+  label:not([data-slot]) { @apply mb-s1 block text-[0.85rem] text-muted-foreground; }
+  input:not([data-slot]), select:not([data-slot]), textarea:not([data-slot]) { @apply w-full rounded-ui border border-border bg-surface px-s3 py-s2 text-text; font: inherit; }
   input[type=checkbox] { width: auto; }
   textarea { min-height: 80px; }
   .field { flex: 1 1 180px; }
 
   table { @apply w-full border-collapse; }
   th, td { @apply border-b border-border px-s3 py-s2 text-left align-top; }
-  th { @apply text-[0.8rem] font-semibold text-muted; }
+  th { @apply text-[0.8rem] font-semibold text-muted-foreground; }
   .tablewrap { @apply overflow-x-auto; }
 
   .badge { @apply inline-block whitespace-nowrap rounded-full border border-border bg-surface-2 px-s2 py-px text-[0.75rem]; }
@@ -155,9 +186,9 @@
 
   .error { @apply my-s3 rounded-ui border border-danger bg-surface p-s3 text-danger; }
   .notice { @apply my-s3 rounded-ui border border-l-4 border-border border-l-warn bg-surface p-s3; }
-  .empty { @apply p-s6 text-center text-muted; }
+  .empty { @apply p-s6 text-center text-muted-foreground; }
   .stat .num { @apply text-[1.8rem] font-bold; }
-  .stat .lbl { @apply text-[0.85rem] text-muted; }
+  .stat .lbl { @apply text-[0.85rem] text-muted-foreground; }
   .panel { @apply border-t-4 border-border; }
   .panel.measured { @apply border-t-measured; }
   .panel.tagged { @apply border-t-tagged; }
@@ -173,7 +204,7 @@
   .story .title { @apply font-semibold; }
   .chips { @apply flex flex-wrap gap-s2; }
   .chip { @apply cursor-pointer rounded-full border border-border bg-surface px-s3 py-s1; }
-  .chip[aria-pressed=true] { @apply border-accent bg-accent text-accent-text; }
+  .chip[aria-pressed=true] { @apply border-primary bg-primary text-primary-foreground; }
   .skip { position: absolute; left: -999px; }
   .skip:focus { @apply left-s2 top-s2 z-[9] bg-surface p-s2; }
   .report { @apply mx-auto max-w-[900px]; }
