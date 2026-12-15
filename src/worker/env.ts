@@ -10,6 +10,9 @@ export interface Env {
   AI_TEXT_MODEL?: string;
   AI_EMBED_MODEL?: string;
   AI_MERGE_THRESHOLD?: string;
+  /** Freebuff Developer API (server-side only; never exposed to the browser). */
+  FREEBUFF_API_KEY?: string;
+  FREEBUFF_BASE_URL?: string;
 }
 
 export type Role = 'viewer' | 'analyst' | 'manager' | 'owner';

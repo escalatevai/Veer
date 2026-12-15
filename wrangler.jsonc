@@ -31,7 +31,9 @@
     "ALLOW_SIGNUP": "false",
     "AI_TEXT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "AI_EMBED_MODEL": "@cf/baai/bge-m3",
-    "AI_MERGE_THRESHOLD": "0.82"
+    "AI_MERGE_THRESHOLD": "0.82",
+    // Freebuff Developer API base URL. The API key is a secret: wrangler secret put FREEBUFF_API_KEY
+    "FREEBUFF_BASE_URL": "https://freebuff.com/api/v1/paid"
   },
   "observability": { "enabled": true }
 }
