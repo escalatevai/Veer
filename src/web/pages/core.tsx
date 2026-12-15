@@ -282,9 +282,15 @@ export function Alerts() {
   const [err, setErr] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', type: 'spike', query: '', severity: 'high', window_minutes: 60, multiplier: 3, min_stories: 5, notify_webhook: false });
   const [testRes, setTestRes] = useState<any>(null);
+  const [busyRule, setBusyRule] = useState<string | null>(null);
   useEvent(['alert.created', 'alert.updated'], () => list.reload());
 
   const act = async (fn: () => Promise<unknown>) => { try { await fn(); setErr(null); list.reload(); rules.reload(); } catch (e) { setErr((e as Error).message); } };
+  const ruleAct = async (id: string, fn: () => Promise<unknown>) => {
+    if (busyRule) return;
+    setBusyRule(id);
+    try { await fn(); setErr(null); rules.reload(); } catch (e) { setErr((e as Error).message); } finally { setBusyRule(null); }
+  };
   const params = () => form.type === 'spike' ? { window_minutes: +form.window_minutes, multiplier: +form.multiplier, min_stories: +form.min_stories } : {};
 
   return (
@@ -327,10 +333,10 @@ export function Alerts() {
                 <TableCell>
                   {canRules && (
                     <div className="flex items-center justify-end gap-2">
-                      <Button size="sm" variant="secondary" className="h-8" aria-label={r.enabled ? `Pause ${r.name}` : `Resume ${r.name}`} onClick={() => act(() => api('POST', `/alerts/rules/${r.id}/enabled`, { enabled: !r.enabled }))}>
+                      <Button size="sm" variant="secondary" className="h-8" disabled={busyRule === r.id} aria-label={r.enabled ? `Pause ${r.name}` : `Resume ${r.name}`} onClick={() => ruleAct(r.id, () => api('POST', `/alerts/rules/${r.id}/enabled`, { enabled: !r.enabled }))}>
                         {r.enabled ? 'Pause' : 'Resume'}
                       </Button>
-                      <Button size="sm" variant="destructive" className="h-8" aria-label={`Delete ${r.name}`} onClick={() => window.confirm('Delete this rule?') && act(() => api('DELETE', `/alerts/rules/${r.id}`))}>Delete</Button>
+                      <Button size="sm" variant="destructive" className="h-8" disabled={busyRule === r.id} aria-label={`Delete ${r.name}`} onClick={() => window.confirm('Delete this rule?') && ruleAct(r.id, () => api('DELETE', `/alerts/rules/${r.id}`))}>Delete</Button>
                     </div>
                   )}
                 </TableCell>

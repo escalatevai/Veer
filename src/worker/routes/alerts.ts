@@ -77,9 +77,14 @@ alerts.put('/rules/:id', requireRole('manager'), async (c) => {
 alerts.post('/rules/:id/enabled', requireRole('manager'), async (c) => {
   const b = await body(c, z.object({ enabled: z.boolean() }));
   const id = c.req.param('id');
-  const r = await c.env.DB.prepare('UPDATE alert_rules SET enabled=? WHERE id=? AND workspace_id=?').bind(b.enabled ? 1 : 0, id, c.get('wsId')).run();
-  if (!r.meta.changes) notFound();
-  await audit(c.env.DB, c.get('wsId'), actor(c), b.enabled ? 'alert_rule.resumed' : 'alert_rule.paused', 'alert_rule', id);
+  const cur = await c.env.DB.prepare('SELECT enabled FROM alert_rules WHERE id=? AND workspace_id=?').bind(id, c.get('wsId')).first<{ enabled: number }>();
+  if (!cur) notFound();
+  // Repeating the same request is a no-op, so the audit trail stays one entry per real change.
+  if (!!cur.enabled === b.enabled) return c.json({ ok: true, enabled: b.enabled });
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE alert_rules SET enabled=? WHERE id=? AND workspace_id=?').bind(b.enabled ? 1 : 0, id, c.get('wsId')),
+    auditStmt(c.env.DB, c.get('wsId'), actor(c), b.enabled ? 'alert_rule.resumed' : 'alert_rule.paused', 'alert_rule', id),
+  ]);
   return c.json({ ok: true, enabled: b.enabled });
 });
 

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Bell, CheckCircle2, Command, FileText, FolderKanban, LayoutDashboard, ListChecks, Loader2, LogOut, Moon,
+  ArrowRight, BarChart3, Bell, CheckCircle2, Command, FileText, FolderKanban, LayoutDashboard, ListChecks, Loader2, LogOut, Moon,
   Newspaper, Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Users, type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
@@ -239,6 +239,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Intelligence',
     items: [
+      { to: '/insights', label: 'Insights', icon: BarChart3, hint: 'Coverage trends, share of voice and sentiment' },
       { to: '/search', label: 'Search', icon: Search, hint: 'Find coverage in BM, EN and 中文' },
       { to: '/alerts', label: 'Alerts', icon: Bell, hint: 'Crisis rules and open alerts' },
       { to: '/ai', label: 'AI review', icon: Sparkles, min: 'analyst', hint: 'Accept or reject AI suggestions' },

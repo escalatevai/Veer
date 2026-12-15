@@ -8,6 +8,7 @@ import { Alerts, Dashboard, Login, Search } from './pages/core';
 import { Contacts, Setup, Sources } from './pages/ops';
 import { AiReview } from './pages/ai';
 import { Briefing } from './pages/briefing';
+import { Insights } from './pages/insights';
 import { Approvals } from './pages/approvals';
 import { Tasks } from './pages/tasks';
 import { CampaignDetail, Campaigns, PublicReport, ReportDetail, Reports } from './pages/work';
@@ -38,6 +39,7 @@ function App() {
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="briefing" element={<Briefing />} />
+            <Route path="insights" element={<Insights />} />
             <Route path="approvals" element={<Approvals />} />
             <Route path="tasks" element={<Tasks />} />
             <Route path="search" element={<Search />} />
