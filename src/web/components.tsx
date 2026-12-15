@@ -74,7 +74,7 @@ export function Field({ label, children, id }: { label: string; children: ReactN
 export function Stat({ value, label, tone }: { value: ReactNode; label: string; tone?: string }) {
   return (
     <div className="card stat">
-      <div className="num" style={tone ? { color: `var(--${tone})` } : undefined}>{value}</div>
+      <div className="num" style={tone ? { color: `var(--color-${tone})` } : undefined}>{value}</div>
       <div className="lbl">{label}</div>
     </div>
   );

@@ -61,7 +61,7 @@ export function ReportView({ s }: { s: any }) {
           {t.tagged} of {m.articles} articles tagged ({t.tagged_pct ?? 0}%).
           {t.tagged > 0 && <> Positive {t.positive} · Neutral {t.neutral} · Negative {t.negative} · Mixed {t.mixed}.</>}
         </p>
-        {t.tagged_pct !== null && t.tagged_pct < 50 && <p className="small" style={{ color: 'var(--warn)' }}>Fewer than half of articles are tagged, so these proportions may not represent all coverage.</p>}
+        {t.tagged_pct !== null && t.tagged_pct < 50 && <p className="small" style={{ color: 'var(--color-warn)' }}>Fewer than half of articles are tagged, so these proportions may not represent all coverage.</p>}
         <p className="small muted">{t.note}</p>
       </section>
 
