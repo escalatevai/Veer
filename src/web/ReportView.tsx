@@ -1,5 +1,6 @@
-import { Bars, Badge, LangBadge, KindBadge } from './components';
+import { Bars, Badge, LangBadge, KindBadge, Notice } from './components';
 import { fmtDate, fmtDay, LANG_LABEL, KIND_LABEL } from './api';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 /** Renders a frozen report snapshot. Three visually distinct evidence classes; never blended. */
 export function ReportView({ s }: { s: any }) {
@@ -19,7 +20,7 @@ export function ReportView({ s }: { s: any }) {
       </header>
 
       {s.contains_demo_data && (
-        <div className="notice" role="note"><strong>Contains sample data.</strong> Some coverage in this report is synthetic demo content and is not real news.</div>
+        <Notice role="note"><strong>Contains sample data.</strong> Some coverage in this report is synthetic demo content and is not real news.</Notice>
       )}
       {s.summary && <section className="card"><h2 style={{ marginTop: 0 }}>Summary</h2><p style={{ whiteSpace: 'pre-wrap' }}>{s.summary}</p></section>}
 
@@ -37,14 +38,14 @@ export function ReportView({ s }: { s: any }) {
         </div>
         {m.timeline.length > 0 && (<><h3>Daily stories</h3><Bars rows={m.timeline.map((r: any) => ({ label: r.day, value: r.stories }))} /></>)}
         <h3>Most widely carried stories</h3>
-        <div className="tablewrap"><table>
-          <thead><tr><th>Headline</th><th>First seen in</th><th>Outlets</th><th>Articles</th></tr></thead>
-          <tbody>{m.top_stories.map((x: any) => (
-            <tr key={x.group_id}>
-              <td>{x.url && !x.url.includes('demo.invalid') ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.title}</a> : x.title}</td>
-              <td>{x.first_outlet}</td><td>{x.outlets}</td><td>{x.articles}</td>
-            </tr>))}</tbody>
-        </table></div>
+        <Table>
+          <TableHeader><TableRow><TableHead>Headline</TableHead><TableHead>First seen in</TableHead><TableHead>Outlets</TableHead><TableHead>Articles</TableHead></TableRow></TableHeader>
+          <TableBody>{m.top_stories.map((x: any) => (
+            <TableRow key={x.group_id}>
+              <TableCell>{x.url && !x.url.includes('demo.invalid') ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.title}</a> : x.title}</TableCell>
+              <TableCell>{x.first_outlet}</TableCell><TableCell>{x.outlets}</TableCell><TableCell>{x.articles}</TableCell>
+            </TableRow>))}</TableBody>
+        </Table>
       </section>
 
       {sov && (

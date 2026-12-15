@@ -2,7 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { NavLink, Outlet } from 'react-router-dom';
 import { api, fmtDay, LANG_LABEL, KIND_LABEL } from './api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Card as UiCard } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Select as UiSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 // ───────────── Session ─────────────
 export interface Me {
@@ -71,9 +74,42 @@ export function Freshness({ f, at }: { f: string; at?: string | null }) {
 export function Field({ label, children, id }: { label: string; children: ReactNode; id: string }) {
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <Label htmlFor={id} className="mb-s1 block text-[0.85rem] font-normal text-muted-foreground">{label}</Label>
       {children}
     </div>
+  );
+}
+
+/** Informational or warning banner, built on the shadcn Alert. */
+export function Notice({ children, role }: { children: ReactNode; role?: string }) {
+  return (
+    <Alert role={role} className="my-s3 rounded-ui border border-l-4 border-border border-l-warn bg-surface">
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
+  );
+}
+
+/** Native-style select built on the shadcn Select. Empty string maps to a sentinel because Radix reserves it. */
+export function Select({ id, value, onChange, options, 'aria-label': ariaLabel, className }: {
+  id?: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  'aria-label'?: string;
+  className?: string;
+}) {
+  const NONE = '__none__';
+  const enc = (v: string) => (v === '' ? NONE : v);
+  const dec = (v: string) => (v === NONE ? '' : v);
+  return (
+    <UiSelect value={enc(value)} onValueChange={(v) => onChange(dec(v))}>
+      <SelectTrigger id={id} aria-label={ariaLabel} className={className ?? 'w-full'}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => <SelectItem key={o.value} value={enc(o.value)}>{o.label}</SelectItem>)}
+      </SelectContent>
+    </UiSelect>
   );
 }
 
@@ -172,7 +208,7 @@ export function Layout() {
         <div className="spacer" />
         <div className="small muted" title="Alerts and new coverage appear without refreshing">{live ? '● Live updates on' : '○ Live updates reconnecting'}</div>
         <div className="small muted">{me.workspace.name}<br />{me.user.name} · {me.role}</div>
-        <button onClick={async () => { await api('POST', '/auth/logout'); location.href = '/'; }}>Sign out</button>
+        <Button variant="secondary" onClick={async () => { await api('POST', '/auth/logout'); location.href = '/'; }}>Sign out</Button>
       </nav>
       <main id="main" className="main"><Outlet /></main>
     </div>

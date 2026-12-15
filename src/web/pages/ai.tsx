@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { api, fmtDate } from '../api';
-import { Badge, Card, Empty, ErrorBox, LangBadge, Loading, Stat, useCan, useEvent, useLoad } from '../components';
+import { Badge, Card, Empty, ErrorBox, LangBadge, Loading, Notice, Stat, useCan, useEvent, useLoad } from '../components';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export function AiReview() {
   const canRun = useCan('manager');
@@ -17,17 +19,17 @@ export function AiReview() {
   return (
     <>
       <h1>AI review</h1>
-      <div className="notice">AI output here is <strong>suggestion only</strong>. It is never counted as measured coverage, and never becomes a sentiment tag or a story merge until a person accepts it. Model self-rated confidence is not a calibrated probability.</div>
+      <Notice>AI output here is <strong>suggestion only</strong>. It is never counted as measured coverage, and never becomes a sentiment tag or a story merge until a person accepts it. Model self-rated confidence is not a calibrated probability.</Notice>
       <ErrorBox message={err} />
-      {info && <div className="notice" role="status">{info}</div>}
-      {!s.enabled && <div className="notice">AI is switched off for this workspace. An owner can enable it in Setup after reviewing the data-handling note there.</div>}
+      {info && <Notice role="status">{info}</Notice>}
+      {!s.enabled && <Notice>AI is switched off for this workspace. An owner can enable it in Setup after reviewing the data-handling note there.</Notice>}
       <div className="grid">
         <Stat value={`${s.used} / ${s.limit}`} label="AI units used today (UTC)" />
         <Stat value={s.pending_merges} label="Duplicate suggestions to review" />
         <Stat value={s.unprocessed_recent} label="Recent articles not yet processed" />
         <Stat value={s.recent_failures} label="Model failures, last hour" tone={s.recent_failures ? 'danger' : undefined} />
       </div>
-      <Card title="Run now" actions={canRun && <button className="primary" disabled={busy || !s.enabled} onClick={async () => { setBusy(true); setInfo(null); try { const r = await api('POST', '/ai/run'); setInfo(`Processed ${r.processed}: ${r.sentiment} sentiment suggestions, ${r.translated} translations, ${r.merge_suggestions} new duplicate suggestions.`); setErr(null); st.reload(); mg.reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>{busy ? 'Working…' : 'Process recent articles'}</button>}>
+      <Card title="Run now" actions={canRun && <Button disabled={busy || !s.enabled} onClick={async () => { setBusy(true); setInfo(null); try { const r = await api('POST', '/ai/run'); setInfo(`Processed ${r.processed}: ${r.sentiment} sentiment suggestions, ${r.translated} translations, ${r.merge_suggestions} new duplicate suggestions.`); setErr(null); st.reload(); mg.reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>{busy ? 'Working…' : 'Process recent articles'}</Button>}>
         <p className="small muted">Runs automatically after each capture. Models: text <code>{s.models.text}</code>; embeddings <code>{s.models.embeddings}</code>. Duplicate threshold {s.merge_threshold} (uncalibrated; tune on your own labelled pairs). {!s.binding_available && 'The AI binding is not available on this deployment.'}</p>
       </Card>
       <Card title="Possible duplicate stories (including across languages)">
@@ -36,16 +38,16 @@ export function AiReview() {
             <div className="small muted">Similarity {Math.round(m.score * 100)}% · {m.model}</div>
             {[m.a, m.b].map((x: any, i: number) => <div key={i} className="row"><span className="title">{x.title}</span><span className="small">{x.outlet}</span><LangBadge l={x.language} /></div>)}
             <div className="row">
-              <button className="primary" onClick={() => act(() => api('POST', `/ai/merges/${m.id}/decide`, { decision: 'accept' }))}>Same story: merge</button>
-              <button onClick={() => act(() => api('POST', `/ai/merges/${m.id}/decide`, { decision: 'reject' }))}>Different stories</button>
+              <Button onClick={() => act(() => api('POST', `/ai/merges/${m.id}/decide`, { decision: 'accept' }))}>Same story: merge</Button>
+              <Button variant="secondary" onClick={() => act(() => api('POST', `/ai/merges/${m.id}/decide`, { decision: 'reject' }))}>Different stories</Button>
             </div>
           </div>))}
         <p className="small muted">Merging is permanent in the interface (it is recorded in the audit trail). Rejected pairs are not suggested again.</p>
       </Card>
       <Card title="Recent model calls">
-        <div className="tablewrap"><table><thead><tr><th>When</th><th>Feature</th><th>Model</th><th>Items</th><th>Result</th></tr></thead><tbody>
-          {s.recent_calls.map((c: any, i: number) => <tr key={i}><td className="small">{fmtDate(c.at)}</td><td>{c.feature}</td><td className="small"><code>{c.model}</code></td><td>{c.items}</td><td>{c.ok ? <Badge tone="ok">ok</Badge> : <Badge tone="bad">failed</Badge>} <span className="small muted">{c.error}</span></td></tr>)}
-        </tbody></table></div>
+        <Table><TableHeader><TableRow><TableHead>When</TableHead><TableHead>Feature</TableHead><TableHead>Model</TableHead><TableHead>Items</TableHead><TableHead>Result</TableHead></TableRow></TableHeader><TableBody>
+          {s.recent_calls.map((c: any, i: number) => <TableRow key={i}><TableCell className="small">{fmtDate(c.at)}</TableCell><TableCell>{c.feature}</TableCell><TableCell className="small"><code>{c.model}</code></TableCell><TableCell>{c.items}</TableCell><TableCell>{c.ok ? <Badge tone="ok">ok</Badge> : <Badge tone="bad">failed</Badge>} <span className="small muted">{c.error}</span></TableCell></TableRow>)}
+        </TableBody></Table>
       </Card>
     </>
   );
