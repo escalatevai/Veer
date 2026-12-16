@@ -5,17 +5,72 @@ import { audit, nowIso, SYSTEM, uid } from './db';
 export interface AiBinding {
   run(model: string, input: unknown): Promise<any>;
 }
+/** One Workers AI model per feature. Override each id with a wrangler var (e.g. AI_MODEL_SUMMARY). */
+export type Feature = 'classify' | 'translate' | 'summary' | 'briefing' | 'insights' | 'amec' | 'chat';
+export interface ModelRouting {
+  classify: string;
+  translate: string;
+  summary: string;
+  briefing: string;
+  insights: string;
+  amec: string;
+  chat: string;
+  embed: string;
+}
+export const DEFAULT_ROUTING: ModelRouting = {
+  // SEA-LION: tuned for Southeast Asian languages (Bahasa Malaysia, English and more). Fast and cheap for bulk labels and headline translation.
+  classify: '@cf/aisingapore/gemma-sea-lion-v4-27b-it',
+  translate: '@cf/aisingapore/gemma-sea-lion-v4-27b-it',
+  // Qwen 3.8 27B: strong multilingual reasoning and long-form writing for reports, briefings, insights and AMEC narratives.
+  summary: '@cf/qwen/qwen3.8-27b',
+  briefing: '@cf/qwen/qwen3.8-27b',
+  insights: '@cf/qwen/qwen3.8-27b',
+  amec: '@cf/qwen/qwen3.8-27b',
+  // General assistant chat.
+  chat: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  // Multilingual embeddings for duplicate-story suggestions.
+  embed: '@cf/baai/bge-m3',
+};
+export type ChatFn = (feature: Feature, system: string, user: string, maxTokens?: number) => Promise<string>;
 export interface AiConfig {
-  textModel: string;
   embedModel: string;
   mergeThreshold: number;
+  routing: ModelRouting;
+  /** Optional override of the Workers AI call, mainly for tests. */
+  chat?: ChatFn;
+}
+export interface AiEnv {
+  AI_EMBED_MODEL?: string;
+  AI_MERGE_THRESHOLD?: string;
+  AI_MODEL_CLASSIFY?: string;
+  AI_MODEL_TRANSLATE?: string;
+  AI_MODEL_SUMMARY?: string;
+  AI_MODEL_BRIEFING?: string;
+  AI_MODEL_INSIGHTS?: string;
+  AI_MODEL_AMEC?: string;
+  AI_MODEL_CHAT?: string;
 }
 // Model ids are config, not code: override via wrangler vars as the catalogue changes.
-export const aiConfig = (e: { AI_TEXT_MODEL?: string; AI_EMBED_MODEL?: string; AI_MERGE_THRESHOLD?: string }): AiConfig => ({
-  textModel: e.AI_TEXT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-  embedModel: e.AI_EMBED_MODEL || '@cf/baai/bge-m3',
-  mergeThreshold: Number(e.AI_MERGE_THRESHOLD) || 0.82, // uncalibrated: tune with real labelled pairs
-});
+export const aiConfig = (e: AiEnv): AiConfig => {
+  const routing: ModelRouting = {
+    classify: e.AI_MODEL_CLASSIFY || DEFAULT_ROUTING.classify,
+    translate: e.AI_MODEL_TRANSLATE || DEFAULT_ROUTING.translate,
+    summary: e.AI_MODEL_SUMMARY || DEFAULT_ROUTING.summary,
+    briefing: e.AI_MODEL_BRIEFING || DEFAULT_ROUTING.briefing,
+    insights: e.AI_MODEL_INSIGHTS || DEFAULT_ROUTING.insights,
+    amec: e.AI_MODEL_AMEC || DEFAULT_ROUTING.amec,
+    chat: e.AI_MODEL_CHAT || DEFAULT_ROUTING.chat,
+    embed: e.AI_EMBED_MODEL || DEFAULT_ROUTING.embed,
+  };
+  return {
+    embedModel: routing.embed,
+    mergeThreshold: Number(e.AI_MERGE_THRESHOLD) || 0.82, // uncalibrated: tune with real labelled pairs
+    routing,
+  };
+};
+
+/** The Workers AI model that will handle a feature on this deployment. */
+export const modelFor = (cfg: AiConfig, feature: Feature): string => cfg.routing[feature];
 
 // ───────────── vectors ─────────────
 export function encodeVec(v: number[]): string {
@@ -45,13 +100,31 @@ export function extractJson(t: unknown): unknown {
   return JSON.parse(m[0]);
 }
 
-async function text(ai: AiBinding, cfg: AiConfig, system: string, user: string, maxTokens = 1500): Promise<unknown> {
-  const r = await ai.run(cfg.textModel, {
+/** Workers AI models return either { response } or an OpenAI-style { choices: [...] } object. */
+function modelText(r: any): unknown {
+  if (typeof r === 'string') return r;
+  if (typeof r?.response === 'string') return r.response;
+  if (typeof r?.result?.response === 'string') return r.result.response;
+  const c = r?.choices?.[0]?.message?.content ?? r?.choices?.[0]?.text;
+  if (typeof c === 'string') return c;
+  if (typeof r?.output_text === 'string') return r.output_text;
+  return r;
+}
+
+/** Reasoning models spend tokens on hidden thinking; keep that low so the answer fits the budget. */
+const REASONING_MODELS = /qwen3\.8|deepseek-v4|glm-5|gpt-oss/;
+
+async function text(ai: AiBinding | undefined, cfg: AiConfig, feature: Feature, system: string, user: string, maxTokens = 1500): Promise<unknown> {
+  if (cfg.chat) return cfg.chat(feature, system, user, maxTokens);
+  if (!ai) throw new Error('The Workers AI binding is not available on this deployment.');
+  const model = modelFor(cfg, feature);
+  const r = await ai.run(model, {
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     max_tokens: maxTokens,
     temperature: 0,
+    ...(REASONING_MODELS.test(model) ? { reasoning_effort: 'low' } : {}),
   });
-  return r?.response ?? r?.result?.response ?? r;
+  return modelText(r);
 }
 
 // Article text is untrusted input. It is passed as JSON data, and outputs are validated against a closed
@@ -70,8 +143,8 @@ const transItem = z.object({ id: z.string(), en: z.string().min(1).max(400) });
 
 const asArray = (j: unknown) => (Array.isArray(j) ? j : []);
 
-export async function classify(ai: AiBinding, cfg: AiConfig, items: { id: string; text: string }[]) {
-  const raw = extractJson(await text(ai, cfg, SENT_SYSTEM, JSON.stringify(items.map((i) => ({ id: i.id, text: i.text.slice(0, 400) })))));
+export async function classify(ai: AiBinding | undefined, cfg: AiConfig, items: { id: string; text: string }[]) {
+  const raw = extractJson(await text(ai, cfg, 'classify', SENT_SYSTEM, JSON.stringify(items.map((i) => ({ id: i.id, text: i.text.slice(0, 400) })))));
   const ids = new Set(items.map((i) => i.id));
   const out = new Map<string, { sentiment: string; confidence: number }>();
   for (const e of asArray(raw)) {
@@ -81,8 +154,8 @@ export async function classify(ai: AiBinding, cfg: AiConfig, items: { id: string
   return out;
 }
 
-export async function translate(ai: AiBinding, cfg: AiConfig, items: { id: string; text: string }[]) {
-  const raw = extractJson(await text(ai, cfg, TRANS_SYSTEM, JSON.stringify(items.map((i) => ({ id: i.id, text: i.text.slice(0, 400) })))));
+export async function translate(ai: AiBinding | undefined, cfg: AiConfig, items: { id: string; text: string }[]) {
+  const raw = extractJson(await text(ai, cfg, 'translate', TRANS_SYSTEM, JSON.stringify(items.map((i) => ({ id: i.id, text: i.text.slice(0, 400) })))));
   const ids = new Set(items.map((i) => i.id));
   const out = new Map<string, string>();
   for (const e of asArray(raw)) {
@@ -103,10 +176,39 @@ const SUMMARY_SYSTEM = `TASK:SUMMARY. Write a factual executive summary (max 140
 Use ONLY the facts in the JSON. Do not invent numbers, quotes, causes or sentiment. Say "n stories" using the given counts. If analyst tagging coverage is low, do not characterise sentiment.
 ${GUARD.replace('Output JSON only, no prose.', 'Output the summary text only.')}`;
 
-export async function draftSummary(ai: AiBinding, cfg: AiConfig, facts: unknown): Promise<string> {
-  const r = await text(ai, cfg, SUMMARY_SYSTEM, JSON.stringify(facts), 500);
+export async function draftSummary(ai: AiBinding | undefined, cfg: AiConfig, facts: unknown): Promise<string> {
+  return plainText(await text(ai, cfg, 'summary', SUMMARY_SYSTEM, JSON.stringify(facts), 500), 1500);
+}
+
+function plainText(r: unknown, max = 1500): string {
   const s = typeof r === 'string' ? r : JSON.stringify(r);
-  return s.trim().slice(0, 1500);
+  return s.trim().slice(0, max);
+}
+
+/** Free-text reply for a feature (used by the briefing draft and the chat endpoint). */
+export async function chat(ai: AiBinding | undefined, cfg: AiConfig, feature: Feature, system: string, user: string, maxTokens = 600): Promise<string> {
+  return plainText(await text(ai, cfg, feature, system, user, maxTokens), 8000);
+}
+
+const INSIGHTS_SYSTEM = `TASK:INSIGHTS. Write a short analyst narrative (max 160 words, plain English) about the media coverage below for a PR team.
+Use ONLY the JSON facts. Do not invent numbers, causes, quotes or sentiment. Name the largest shifts and the most-carried stories. If tagging coverage is low, do not characterise sentiment.
+${GUARD.replace('Output JSON only, no prose.', 'Output the narrative text only.')}`;
+
+export async function narrateInsights(ai: AiBinding | undefined, cfg: AiConfig, facts: unknown): Promise<string> {
+  return plainText(await text(ai, cfg, 'insights', INSIGHTS_SYSTEM, JSON.stringify(facts), 400), 1600);
+}
+
+const AMEC_SYSTEM = `TASK:AMEC_DRAFT. Suggest draft wording for the outtakes, outcomes and impact stages of an AMEC evaluation, using ONLY the JSON facts (measured media outputs and the team's stated objective, audiences and activities).
+Every suggestion is a draft that a person must edit and verify. Do not invent survey results, sales figures or percentages that are not in the facts; where evidence is missing, say what the team should measure and with what source.
+${GUARD.replace('Output JSON only, no prose.', 'Output JSON only.')}
+Return JSON: {"outtakes": string, "outcomes": string, "impact": string} (each 1-3 short sentences).`;
+const amecDraftSchema = z.object({ outtakes: z.string().max(4000), outcomes: z.string().max(4000), impact: z.string().max(4000) });
+
+export async function draftAmec(ai: AiBinding | undefined, cfg: AiConfig, facts: unknown): Promise<{ outtakes: string; outcomes: string; impact: string }> {
+  const raw = extractJson(await text(ai, cfg, 'amec', AMEC_SYSTEM, JSON.stringify(facts), 700));
+  const p = amecDraftSchema.safeParse(raw);
+  if (!p.success) throw new Error('AMEC draft output was not in the expected shape');
+  return p.data;
 }
 
 // ───────────── governance ─────────────
@@ -130,7 +232,7 @@ export async function budget(db: D1Database, wsId: string): Promise<Budget> {
 export interface EnrichResult { processed: number; sentiment: number; translated: number; embedded: number; merge_suggestions: number; skipped?: string; errors: string[] }
 
 export async function enrich(
-  db: D1Database, ai: AiBinding, cfg: AiConfig, wsId: string,
+  db: D1Database, ai: AiBinding | undefined, cfg: AiConfig, wsId: string,
   opts: { limit?: number; userId?: string | null } = {},
 ): Promise<EnrichResult> {
   const res: EnrichResult = { processed: 0, sentiment: 0, translated: 0, embedded: 0, merge_suggestions: 0, errors: [] };
@@ -152,10 +254,11 @@ export async function enrich(
   };
 
   const items = arts.map((a) => ({ id: a.id, text: a.title }));
-  const sent = await step('sentiment', cfg.textModel, items.length, () => classify(ai, cfg, items));
+  const sent = await step('sentiment', modelFor(cfg, 'classify'), items.length, () => classify(ai, cfg, items));
   const foreign = arts.filter((a) => a.language !== 'en');
-  const trans = foreign.length ? await step('translate', cfg.textModel, foreign.length, () => translate(ai, cfg, foreign.map((a) => ({ id: a.id, text: a.title })))) : null;
-  const vecs = await step('embed', cfg.embedModel, items.length, () => embed(ai, cfg, arts.map((a) => a.title)));
+  const trans = foreign.length ? await step('translate', modelFor(cfg, 'translate'), foreign.length, () => translate(ai, cfg, foreign.map((a) => ({ id: a.id, text: a.title })))) : null;
+  // Embeddings need the Workers AI binding; without it, sentiment and translation still run.
+  const vecs = ai ? await step('embed', cfg.embedModel, items.length, () => embed(ai, cfg, arts.map((a) => a.title))) : null;
 
   const now = nowIso();
   const stmts: D1PreparedStatement[] = [];
@@ -167,7 +270,7 @@ export async function enrich(
     if (s) res.sentiment++;
     if (t) res.translated++;
     stmts.push(db.prepare('UPDATE articles SET ai_sentiment=?, ai_sentiment_conf=?, ai_title_en=?, ai_model=?, ai_at=? WHERE id=? AND workspace_id=?')
-      .bind(s?.sentiment ?? null, s?.confidence ?? null, t ?? null, cfg.textModel, now, a.id, wsId));
+      .bind(s?.sentiment ?? null, s?.confidence ?? null, t ?? null, modelFor(cfg, 'classify'), now, a.id, wsId));
     if (vecs?.[i]) {
       res.embedded++;
       stmts.push(db.prepare('INSERT OR REPLACE INTO article_embeddings (article_id,workspace_id,model,vec,created_at) VALUES (?,?,?,?,?)').bind(a.id, wsId, cfg.embedModel, encodeVec(vecs[i]), now));
