@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { rateLimit, requireAuth, requireRole } from '../auth';
-import { aiConfig, budget, draftSummary, enrich, logUsage } from '../ai';
+import { aiConfig, budget, chat, draftSummary, enrich, logUsage, modelFor } from '../ai';
 import { audit, auditStmt, nowIso } from '../db';
 import { body, notFound } from '../util';
 import { computeCoverage } from '../analytics';
@@ -14,7 +14,9 @@ ai.use('*', requireAuth, async (c, next) => { await rateLimit(c, `ai:${c.get('us
 
 const actor = (c: { get: (k: 'user') => { id: string; name: string } }) => ({ id: c.get('user').id, name: c.get('user').name });
 const binding = (c: { env: AppEnv['Bindings'] }) => {
-  if (!c.env.AI) throw new HTTPException(503, { message: 'The Workers AI binding is not configured on this deployment' });
+  if (!c.env.AI) {
+    throw new HTTPException(503, { message: 'The Workers AI binding is not available on this deployment. Deploy on Cloudflare with the AI binding enabled.' });
+  }
   return c.env.AI;
 };
 
@@ -25,7 +27,16 @@ ai.get('/status', async (c) => {
   const unprocessed = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM articles WHERE workspace_id = ? AND ai_at IS NULL AND ts >= ?')
     .bind(c.get('wsId'), new Date(Date.now() - 3 * 86400_000).toISOString()).first<{ n: number }>();
   const { results: recent } = await c.env.DB.prepare('SELECT at, feature, model, items, ok, error FROM ai_usage WHERE workspace_id = ? ORDER BY at DESC LIMIT 15').bind(c.get('wsId')).all();
-  return c.json({ ...b, binding_available: !!c.env.AI, models: { text: cfg.textModel, embeddings: cfg.embedModel }, merge_threshold: cfg.mergeThreshold, pending_merges: pend?.n ?? 0, unprocessed_recent: unprocessed?.n ?? 0, recent_calls: recent });
+  return c.json({
+    ...b,
+    binding_available: !!c.env.AI,
+    provider: c.env.AI ? 'workers-ai' : 'none',
+    models: { embeddings: cfg.embedModel, routing: cfg.routing },
+    merge_threshold: cfg.mergeThreshold,
+    pending_merges: pend?.n ?? 0,
+    unprocessed_recent: unprocessed?.n ?? 0,
+    recent_calls: recent,
+  });
 });
 
 ai.post('/run', requireRole('manager'), async (c) => {
@@ -37,6 +48,37 @@ ai.post('/run', requireRole('manager'), async (c) => {
   await makePublish(c.env)(c.get('wsId'), { type: 'ai.done', processed: r.processed });
   // Model failures are reported honestly rather than as a server fault of ours.
   return c.json(r, r.errors.length && !r.sentiment && !r.embedded ? 502 : 200);
+});
+
+// Free-text draft with the Workers AI model for the calling feature (e.g. the daily briefing).
+ai.post('/chat', async (c) => {
+  const b = await body(c, z.object({
+    prompt: z.string().trim().min(1).max(20000),
+    system: z.string().max(4000).optional(),
+    feature: z.enum(['classify', 'translate', 'summary', 'briefing', 'insights', 'amec', 'chat']).optional(),
+    max_tokens: z.number().int().min(16).max(4000).optional(),
+  }));
+  const wsId = c.get('wsId');
+  const cfg = aiConfig(c.env);
+  const feature = b.feature ?? 'chat';
+  const model = modelFor(cfg, feature);
+  const bud = await budget(c.env.DB, wsId);
+  if (!bud.enabled) throw new HTTPException(409, { message: 'AI is not enabled for this workspace' });
+  if (bud.remaining < 1) throw new HTTPException(409, { message: 'Daily AI budget used up' });
+  try {
+    const reply = await chat(
+      binding(c), cfg, feature,
+      b.system ?? 'You are a helpful media intelligence assistant for a Malaysian PR team.',
+      b.prompt, b.max_tokens ?? 600,
+    );
+    await logUsage(c.env.DB, wsId, c.get('user').id, feature, model, 1, true);
+    return c.json({ model, reply });
+  } catch (e) {
+    if (e instanceof HTTPException) throw e;
+    const msg = (e as Error).message;
+    await logUsage(c.env.DB, wsId, c.get('user').id, feature, model, 1, false, msg);
+    throw new HTTPException(502, { message: `The AI model call failed: ${msg}` });
+  }
 });
 
 ai.post('/articles/:id/accept-sentiment', requireRole('analyst'), async (c) => {
@@ -109,12 +151,13 @@ ai.post('/draft-summary', requireRole('analyst'), async (c) => {
   const cfg = aiConfig(c.env);
   try {
     const text = await draftSummary(binding(c), cfg, facts);
-    await logUsage(c.env.DB, wsId, c.get('user').id, 'summary', cfg.textModel, 3, true);
-    await audit(c.env.DB, wsId, actor(c), 'ai.summary_drafted', null, null, { model: cfg.textModel });
-    return c.json({ text, model: cfg.textModel, note: 'AI-written draft from the measured figures above. Review and edit before it goes to a client.' });
+    const model = modelFor(cfg, 'summary');
+    await logUsage(c.env.DB, wsId, c.get('user').id, 'summary', model, 3, true);
+    await audit(c.env.DB, wsId, actor(c), 'ai.summary_drafted', null, null, { model });
+    return c.json({ text, model, note: 'AI-written draft from the measured figures above. Review and edit before it goes to a client.' });
   } catch (e) {
     if (e instanceof HTTPException) throw e;
-    await logUsage(c.env.DB, wsId, c.get('user').id, 'summary', cfg.textModel, 3, false, (e as Error).message);
+    await logUsage(c.env.DB, wsId, c.get('user').id, 'summary', modelFor(cfg, 'summary'), 3, false, (e as Error).message);
     throw new HTTPException(502, { message: `The AI model call failed: ${(e as Error).message}` });
   }
 });
