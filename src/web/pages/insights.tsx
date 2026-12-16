@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, FileText, Globe, Newspaper, TrendingUp } from 'lucide-react';
+import { BarChart3, FileText, Globe, Newspaper, Sparkles, TrendingUp } from 'lucide-react';
 import { api, fmtDay, qs } from '../api';
 import { Badge, Bars, Card, Empty, ErrorBox, Field, Loading, Notice, PageHeader, Select, Stat, useLoad } from '../components';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,23 @@ export function Insights() {
     })),
     [JSON.stringify(applied)],
   );
+
+  const [aiText, setAiText] = useState<string | null>(null);
+  const [aiErr, setAiErr] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const aiNarrate = async () => {
+    setAiBusy(true); setAiErr(null);
+    try {
+      const r = await api('POST', '/insights/narrate', {
+        from: applied.from && new Date(`${applied.from}T00:00:00+08:00`).toISOString(),
+        to: applied.to && new Date(`${applied.to}T23:59:59.999+08:00`).toISOString(),
+        campaign: applied.campaign || undefined,
+        q: applied.query || undefined,
+        entities: applied.entities,
+      });
+      setAiText(r.text);
+    } catch (e) { setAiErr((e as Error).message); } finally { setAiBusy(false); }
+  };
 
   const preset = (days: number) => {
     const next = { ...draft, from: daysAgoMyt(days - 1), to: today };
@@ -116,6 +133,22 @@ export function Insights() {
             <Notice>
               <strong>Measured</strong> counts come from captured articles only, not all Malaysian media. <strong>Sentiment</strong> is tagged by people, not software. <strong>Opportunity-to-see</strong> is an estimate from analyst-entered outlet figures.
             </Notice>
+
+            <Card
+              title="AI narrative"
+              description="A short analyst summary of this scope, written only from the measured figures."
+              actions={<Badge tone="ai">AI draft</Badge>}
+            >
+              {aiText ? <div className="rounded-lg border border-border bg-surface-2/60 p-3.5 text-sm leading-relaxed whitespace-pre-wrap">{aiText}</div> : <p className="small muted m-0">Optional. Draft a narrative from the coverage numbers, trend, outlets and share of voice in this scope.</p>}
+              <ErrorBox message={aiErr} />
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button variant="secondary" size="sm" onClick={aiNarrate} disabled={aiBusy || !m.articles}>
+                  <Sparkles className="h-3.5 w-3.5" /> {aiBusy ? 'Drafting…' : aiText ? 'Draft again' : 'Draft narrative with AI'}
+                </Button>
+                {!m.articles && <span className="text-xs text-muted-foreground">Needs coverage to draft.</span>}
+              </div>
+              <p className="small muted mb-0 mt-3">AI text is suggestion only. Check every number against the measured figures.</p>
+            </Card>
 
             <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <Stat value={m.stories} label="Unique stories" icon={Newspaper} hint={`${m.articles} ${m.articles === 1 ? 'article' : 'articles'} captured`} />

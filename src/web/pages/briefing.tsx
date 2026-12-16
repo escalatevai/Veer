@@ -67,10 +67,11 @@ export function Briefing() {
   const generateAi = async () => {
     setAiBusy(true); setAiErr(null);
     try {
-      const r = await api('POST', '/freebuff/chat', {
+      const r = await api('POST', '/ai/chat', {
         system:
           'You are a media intelligence analyst for a Malaysian PR team. Write a short, neutral morning briefing using only the supplied figures. Do not invent facts, outlets or numbers. Use short bullets or two short paragraphs. Keep it under 140 words.',
         prompt: briefingText(d),
+        feature: 'briefing',
         temperature: 0.2,
         max_tokens: 320,
       });
@@ -152,18 +153,18 @@ export function Briefing() {
         <div className="space-y-4">
           <Card
             title="AI narration"
-            description="Short draft paragraph via Freebuff."
+            description="Short draft paragraph via Workers AI."
             actions={<Badge tone="ai">AI draft</Badge>}
           >
             {ai ? (
               <div className="rounded-lg border border-border bg-surface-2/60 p-3.5 text-sm leading-relaxed whitespace-pre-wrap">{ai}</div>
             ) : (
-              <p className="small muted m-0">Optional. The briefing text and measured counts are sent to Freebuff. Review the draft before you send it.</p>
+              <p className="small muted m-0">Optional. The briefing text and measured counts are sent to Workers AI. Review the draft before you send it.</p>
             )}
             <ErrorBox message={aiErr} />
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button variant="secondary" size="sm" onClick={generateAi} disabled={aiBusy || !d.totals.stories}>
-                <Sparkles className="h-3.5 w-3.5" /> {aiBusy ? 'Drafting…' : ai ? 'Draft again' : 'Draft with Freebuff'}
+                <Sparkles className="h-3.5 w-3.5" /> {aiBusy ? 'Drafting…' : ai ? 'Draft again' : 'Draft with AI'}
               </Button>
               {!d.totals.stories && <span className="text-xs text-muted-foreground">Needs coverage to draft.</span>}
             </div>
