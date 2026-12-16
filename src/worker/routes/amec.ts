@@ -44,20 +44,27 @@ amec.get('/', async (c) => {
   return c.json({ evaluations: results });
 });
 
-amec.get('/:id', async (c) => {
-  const row = await c.env.DB.prepare(
+/** Load one evaluation with live measured outputs. Shared by the AMEC page and report snapshots. */
+export async function loadAmecReview(db: D1Database, wsId: string, id: string) {
+  const row = await db.prepare(
     `SELECT a.*, k.name AS campaign_name, u.name AS created_by_name
      FROM amec_evaluations a LEFT JOIN campaigns k ON k.id = a.campaign_id JOIN users u ON u.id = a.created_by
      WHERE a.id = ? AND a.workspace_id = ?`,
-  ).bind(c.req.param('id'), c.get('wsId')).first<Record<string, unknown>>();
-  if (!row) notFound();
-  const outputs = await computeCoverage(c.env.DB, c.get('wsId'), {
+  ).bind(id, wsId).first<Record<string, unknown>>();
+  if (!row) return null;
+  const outputs = await computeCoverage(db, wsId, {
     campaignId: (row.campaign_id as string | null) ?? undefined,
     q: (row.query as string | null) || undefined,
     from: new Date(`${row.date_from}T00:00:00+08:00`).toISOString(),
     to: new Date(`${row.date_to}T23:59:59.999+08:00`).toISOString(),
   });
-  return c.json({ evaluation: row, outputs, warnings: row.query ? parseQuery(row.query as string).warnings : [] });
+  return { evaluation: row, outputs, warnings: row.query ? parseQuery(row.query as string).warnings : [] };
+}
+
+amec.get('/:id', async (c) => {
+  const data = await loadAmecReview(c.env.DB, c.get('wsId'), c.req.param('id'));
+  if (!data) notFound();
+  return c.json(data);
 });
 
 amec.post('/', requireRole('analyst'), async (c) => {

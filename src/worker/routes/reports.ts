@@ -8,6 +8,7 @@ import { body, csvResponse, notFound, toCsv } from '../util';
 import { buildFilter, type CoverageFilter, type EntityRow } from '../search';
 import { computeCoverage } from '../analytics';
 import { startApproval } from './workflow';
+import { loadAmecReview } from './amec';
 
 export const reports = new Hono<AppEnv>();
 reports.use('*', requireAuth);
@@ -19,7 +20,7 @@ interface ReportRow {
   config: string; status: 'draft' | 'in_review' | 'approved' | 'published'; snapshot: string | null; snapshot_at: string | null;
   share_token_hash: string | null; share_expires_at: string | null;
 }
-interface Config { query?: string; entity_ids?: string[]; summary?: string }
+interface Config { query?: string; entity_ids?: string[]; summary?: string; amec_id?: string | null }
 
 const reportBody = z.object({
   title: z.string().trim().min(1).max(200),
@@ -29,7 +30,14 @@ const reportBody = z.object({
   query: z.string().trim().max(500).optional(),
   entity_ids: z.array(z.string()).max(12).default([]),
   summary: z.string().trim().max(5000).optional(),
+  amec_id: z.string().nullable().optional(),
 });
+
+async function checkAmec(db: D1Database, wsId: string, amecId?: string | null) {
+  if (!amecId) return;
+  const row = await db.prepare('SELECT 1 AS x FROM amec_evaluations WHERE id=? AND workspace_id=?').bind(amecId, wsId).first();
+  if (!row) throw new HTTPException(400, { message: 'Unknown AMEC evaluation' });
+}
 
 // Report periods are Malaysia Time calendar days.
 const startOf = (d: string) => new Date(`${d}T00:00:00+08:00`).toISOString();
@@ -50,6 +58,24 @@ async function buildSnapshot(db: D1Database, wsId: string, r: ReportRow) {
   const ws = await db.prepare('SELECT name FROM workspaces WHERE id = ?').bind(wsId).first<{ name: string }>();
   const camp = r.campaign_id ? await db.prepare('SELECT name, client FROM campaigns WHERE id = ?').bind(r.campaign_id).first<{ name: string; client: string | null }>() : null;
   const cov = await computeCoverage(db, wsId, scope(r, cfg), await loadEntities(db, wsId, cfg.entity_ids));
+  // Optional AMEC evaluation summary. Outputs are measured from the evaluation's own scope and frozen with the snapshot.
+  const review = cfg.amec_id ? await loadAmecReview(db, wsId, cfg.amec_id) : null;
+  const amec = review ? {
+    id: review.evaluation.id,
+    title: review.evaluation.title,
+    period: { from: review.evaluation.date_from, to: review.evaluation.date_to, timezone: 'Asia/Kuala_Lumpur' },
+    campaign: review.evaluation.campaign_name ?? null,
+    query: review.evaluation.query ?? null,
+    objective: review.evaluation.objective,
+    audiences: review.evaluation.audiences,
+    activities: review.evaluation.activities,
+    outtakes: review.evaluation.outtakes,
+    outcomes: review.evaluation.outcomes,
+    impact: review.evaluation.impact,
+    method: review.evaluation.method,
+    updated_at: review.evaluation.updated_at,
+    outputs: review.outputs,
+  } : null;
   return {
     version: 1,
     title: r.title,
@@ -59,13 +85,16 @@ async function buildSnapshot(db: D1Database, wsId: string, r: ReportRow) {
     query: cfg.query ?? null,
     summary: cfg.summary ?? '',
     generated_at: nowIso(),
-    contains_demo_data: cov.measured.origin_mix.some((o) => o.origin === 'demo'),
+    contains_demo_data: cov.measured.origin_mix.some((o) => o.origin === 'demo')
+      || !!amec?.outputs.measured.origin_mix.some((o) => o.origin === 'demo'),
     coverage: cov,
+    amec,
     methodology: [
       'Articles are those captured by the platform from enabled RSS/Atom feeds plus clippings entered or imported by the team. It is not a census of all Malaysian media.',
       'Stories group republished or near-identical headlines in the same language. A story translated into another language counts separately.',
       'Language labels are heuristic. Sentiment is assigned by people, not software, and only tagged articles are counted.',
       'Opportunity-to-see is an estimate from analyst-entered outlet audience figures and is not verified readership.',
+      ...(amec ? ['AMEC outtakes, outcomes and impact are entered by the report team from sources outside Veer, such as surveys, web analytics or enquiry logs. Veer does not verify them. AMEC outputs are measured from captured coverage for the evaluation scope. Veer does not report advertising value equivalents (AVEs).'] : []),
     ],
   };
 }
@@ -88,10 +117,11 @@ reports.post('/', requireRole('analyst'), async (c) => {
   const b = await body(c, reportBody);
   if (b.date_to < b.date_from) throw new HTTPException(400, { message: 'End date is before start date' });
   if (b.campaign_id && !(await c.env.DB.prepare('SELECT 1 AS x FROM campaigns WHERE id=? AND workspace_id=?').bind(b.campaign_id, c.get('wsId')).first())) throw new HTTPException(400, { message: 'Unknown campaign' });
+  await checkAmec(c.env.DB, c.get('wsId'), b.amec_id);
   const id = uid();
   await c.env.DB.batch([
     c.env.DB.prepare('INSERT INTO reports (id,workspace_id,campaign_id,title,date_from,date_to,config,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-      .bind(id, c.get('wsId'), b.campaign_id ?? null, b.title, b.date_from, b.date_to, JSON.stringify({ query: b.query, entity_ids: b.entity_ids, summary: b.summary }), c.get('user').id, nowIso()),
+      .bind(id, c.get('wsId'), b.campaign_id ?? null, b.title, b.date_from, b.date_to, JSON.stringify({ query: b.query, entity_ids: b.entity_ids, summary: b.summary, amec_id: b.amec_id ?? null }), c.get('user').id, nowIso()),
     auditStmt(c.env.DB, c.get('wsId'), actor(c), 'report.created', 'report', id, { title: b.title }),
   ]);
   return c.json({ id }, 201);
@@ -113,11 +143,13 @@ reports.get('/:id', async (c) => {
 reports.put('/:id', requireRole('analyst'), async (c) => {
   const b = await body(c, reportBody);
   if (b.date_to < b.date_from) throw new HTTPException(400, { message: 'End date is before start date' });
+  await checkAmec(c.env.DB, c.get('wsId'), b.amec_id);
   const r = await getReport(c, c.req.param('id'));
+  if (b.campaign_id && !(await c.env.DB.prepare('SELECT 1 AS x FROM campaigns WHERE id=? AND workspace_id=?').bind(b.campaign_id, c.get('wsId')).first())) throw new HTTPException(400, { message: 'Unknown campaign' });
   const reset = r.status !== 'draft';
   const stmts = [
     c.env.DB.prepare(`UPDATE reports SET title=?, campaign_id=?, date_from=?, date_to=?, config=?, status='draft', snapshot=NULL, snapshot_at=NULL, share_token_hash=NULL, share_expires_at=NULL WHERE id=? AND workspace_id=?`)
-      .bind(b.title, b.campaign_id ?? null, b.date_from, b.date_to, JSON.stringify({ query: b.query, entity_ids: b.entity_ids, summary: b.summary }), r.id, c.get('wsId')),
+      .bind(b.title, b.campaign_id ?? null, b.date_from, b.date_to, JSON.stringify({ query: b.query, entity_ids: b.entity_ids, summary: b.summary, amec_id: b.amec_id ?? null }), r.id, c.get('wsId')),
     auditStmt(c.env.DB, c.get('wsId'), actor(c), 'report.updated', 'report', r.id, { reset_from: reset ? r.status : null, link_revoked: reset && !!r.share_token_hash }),
   ];
   if (reset) stmts.push(c.env.DB.prepare(`UPDATE approvals SET status='cancelled', closed_at=? WHERE subject_type='report' AND subject_id=? AND status='pending'`).bind(nowIso(), r.id));

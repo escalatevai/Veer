@@ -73,6 +73,74 @@ export function ReportView({ s }: { s: any }) {
         <p className="small muted">{e.articles_with_audience_figure} articles had an outlet audience figure; {e.articles_without_audience_figure} did not. {e.note}</p>
       </section>
 
+      {s.amec && (() => {
+        const a = s.amec;
+        const am = a.outputs.measured;
+        const at = a.outputs.analyst_tagged;
+        const ae = a.outputs.estimated;
+        const block = (label: string, value: string) => (
+          <div style={{ marginBottom: 14 }}>
+            <h3 style={{ marginBottom: 4 }}>{label}</h3>
+            {value ? <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{value}</p> : <p className="small muted" style={{ margin: 0 }}>Not recorded.</p>}
+          </div>
+        );
+        return (
+          <section className="card">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <div className="kind" style={{ marginBottom: 0 }}>AMEC evaluation summary</div>
+              <Badge tone="tagged">Team entered</Badge>
+            </div>
+            <h2 style={{ marginTop: 6 }}>{a.title}</h2>
+            <p className="small muted">
+              {a.campaign ? `${a.campaign} · ` : ''}{a.period.from} → {a.period.to} (Malaysia Time)
+              {a.query && <> · Evaluation scope: <code>{a.query}</code></>}
+            </p>
+            {block('Objective', a.objective)}
+            {block('Target audiences and resources', a.audiences)}
+            {block('Activities', a.activities)}
+
+            <h3>Outputs (measured from captured coverage)</h3>
+            <div className="grid">
+              <div className="stat"><div className="num">{am.stories}</div><div className="lbl">Unique stories</div></div>
+              <div className="stat"><div className="num">{am.articles}</div><div className="lbl">Articles (incl. republished)</div></div>
+              <div className="stat"><div className="num">{am.outlets}</div><div className="lbl">Outlets</div></div>
+            </div>
+            <div className="grid" style={{ marginTop: 16 }}>
+              <div><h3>By language (stories)</h3><Bars rows={am.by_language.map((r: any) => ({ label: LANG_LABEL[r.language] ?? r.language, value: r.stories }))} /></div>
+              <div><h3>By channel (stories)</h3><Bars rows={am.by_kind.map((r: any) => ({ label: KIND_LABEL[r.kind] ?? r.kind, value: r.stories }))} /></div>
+              <div>
+                <h3>Analyst-tagged sentiment</h3>
+                {at.tagged > 0
+                  ? <p className="small">{at.tagged} of {am.articles} articles tagged ({at.tagged_pct ?? 0}%). Positive {at.positive} · Neutral {at.neutral} · Negative {at.negative} · Mixed {at.mixed}.{at.tagged < am.articles / 2 ? ' Fewer than half of articles are tagged, so these counts may not represent all coverage.' : ''}</p>
+                  : <p className="small muted">No analyst sentiment tags in this scope.</p>}
+              </div>
+            </div>
+            {am.top_stories.length > 0 && (
+              <>
+                <h3>Most widely carried stories</h3>
+                <Table>
+                  <TableHeader><TableRow><TableHead>Headline</TableHead><TableHead>First seen in</TableHead><TableHead>Outlets</TableHead><TableHead>Articles</TableHead></TableRow></TableHeader>
+                  <TableBody>{am.top_stories.slice(0, 5).map((x: any) => (
+                    <TableRow key={x.group_id}>
+                      <TableCell>{x.url && !x.url.includes('demo.invalid') ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.title}</a> : x.title}</TableCell>
+                      <TableCell>{x.first_outlet}</TableCell><TableCell>{x.outlets}</TableCell><TableCell>{x.articles}</TableCell>
+                    </TableRow>))}</TableBody>
+                </Table>
+              </>
+            )}
+            <p className="small muted">
+              Opportunity-to-see estimate: {ae.opportunity_to_see === null ? 'not available.' : `≥ ${ae.opportunity_to_see.toLocaleString('en-MY')} (a floor; ${ae.articles_without_audience_figure} of ${am.articles} articles have no outlet audience figure).`} {ae.note}
+            </p>
+
+            {block('Outtakes', a.outtakes)}
+            {block('Outcomes', a.outcomes)}
+            {block('Impact', a.impact)}
+            {block('Method and sources', a.method)}
+            <p className="small muted" style={{ marginBottom: 0 }}>Outtakes, outcomes and impact are entered by the report team. Veer does not measure or verify them.</p>
+          </section>
+        );
+      })()}
+
       <section className="card">
         <h3 style={{ marginTop: 0 }}>Method & limits</h3>
         <ul className="small muted">{s.methodology.map((x: string) => <li key={x}>{x}</li>)}</ul>

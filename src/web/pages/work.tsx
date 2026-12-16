@@ -165,7 +165,8 @@ export function Reports() {
   const list = useLoad(() => api('GET', '/reports'), []);
   const camps = useLoad(() => api('GET', '/campaigns'), []);
   const ents = useLoad(() => api('GET', '/entities'), []);
-  const [f, setF] = useState({ title: '', campaign_id: '', query: '', date_from: daysAgo(7), date_to: today(), entity_ids: [] as string[], summary: '' });
+  const amecs = useLoad(() => api('GET', '/amec'), []);
+  const [f, setF] = useState({ title: '', campaign_id: '', query: '', date_from: daysAgo(7), date_to: today(), entity_ids: [] as string[], summary: '', amec_id: '' });
   const [err, setErr] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
   return (
@@ -181,7 +182,7 @@ export function Reports() {
       </Card>
       {canEdit && (
         <Card title="New report">
-          <form className="stack" onSubmit={async (e) => { e.preventDefault(); try { const r = await api('POST', '/reports', { ...f, campaign_id: f.campaign_id || null, query: f.query || undefined, summary: f.summary || undefined }); nav(`/reports/${r.id}`); } catch (x) { setErr((x as Error).message); } }}>
+          <form className="stack" onSubmit={async (e) => { e.preventDefault(); try { const r = await api('POST', '/reports', { ...f, campaign_id: f.campaign_id || null, query: f.query || undefined, summary: f.summary || undefined, amec_id: f.amec_id || null }); nav(`/reports/${r.id}`); } catch (x) { setErr((x as Error).message); } }}>
             <div className="row">
               <Field id="rt" label="Title"><Input id="rt" required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
               <Field id="rc" label="Campaign"><Select id="rc" value={f.campaign_id} onChange={(v) => setF({ ...f, campaign_id: v })} options={[{ value: '', label: 'None (use query only)' }, ...(camps.data?.campaigns ?? []).map((c: any) => ({ value: c.id, label: c.name }))]} /></Field>
@@ -193,6 +194,9 @@ export function Reports() {
             </div>
             <div><Label className="mb-s1 block text-[0.85rem] font-normal text-muted-foreground">Compare share of voice (brands, competitors, topics)</Label><div className="flex flex-wrap gap-s2">{ents.data?.entities.map((x: any) => <Button size="sm" variant={f.entity_ids.includes(x.id) ? 'default' : 'outline'} className="rounded-full" type="button" key={x.id} aria-pressed={f.entity_ids.includes(x.id)} onClick={() => setF({ ...f, entity_ids: f.entity_ids.includes(x.id) ? f.entity_ids.filter((i) => i !== x.id) : [...f.entity_ids, x.id] })}>{x.name}</Button>)}</div></div>
             <Field id="rs" label="Written summary (shown to approvers and the client)"><Textarea id="rs" value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} /></Field>
+            <Field id="ra" label="AMEC evaluation summary (optional; adds measured outputs and team-entered outtakes, outcomes and impact)">
+              <Select id="ra" value={f.amec_id} onChange={(v) => setF({ ...f, amec_id: v })} options={[{ value: '', label: 'None' }, ...(amecs.data?.evaluations ?? []).map((a: any) => ({ value: a.id, label: `${a.title} (${a.date_from} → ${a.date_to})` }))]} />
+            </Field>
             {me.workspace.ai_enabled && canEdit && <div className="row"><Button variant="secondary" type="button" disabled={drafting} onClick={async () => { setDrafting(true); try { const r = await api('POST', '/ai/draft-summary', { campaign_id: f.campaign_id || null, query: f.query || undefined, date_from: f.date_from, date_to: f.date_to }); setF({ ...f, summary: r.text }); setErr(null); } catch (x) { setErr((x as Error).message); } finally { setDrafting(false); } }}>{drafting ? 'Drafting…' : 'Draft with AI'}</Button><span className="small muted"><Badge tone="ai">AI</Badge> Drafts from the measured figures only. You must review it before sending.</span></div>}
             <Button>Create report</Button>
           </form>
@@ -208,6 +212,7 @@ export function ReportDetail() {
   const canEdit = useCan('analyst'); const canPublish = useCan('manager');
   const r = useLoad(() => api('GET', `/reports/${id}`), [id]);
   const members = useLoad(() => api('GET', '/workspace/members'), []);
+  const amecs = useLoad(() => api('GET', '/amec'), []);
   const [err, setErr] = useState<string | null>(null);
   const [approvers, setApprovers] = useState<string[]>([]);
   const [link, setLink] = useState<string | null>(null);
@@ -228,13 +233,24 @@ export function ReportDetail() {
         <ErrorBox message={err} />
         {link && <Notice role="status">Client link (shown once; copy it now): <br /><code>{location.origin}{link}</code></Notice>}
         {canEdit && rep.status === 'draft' && (
+          <Card title="AMEC evaluation summary (optional)" description="Adds the evaluation's measured outputs and team-entered outtakes, outcomes and impact to this report.">
+            <Select
+              aria-label="AMEC evaluation summary"
+              className="w-auto"
+              value={rep.config.amec_id ?? ''}
+              onChange={(v) => act(() => api('PUT', `/reports/${id}`, { title: rep.title, campaign_id: rep.campaign_id, date_from: rep.date_from, date_to: rep.date_to, query: rep.config.query, entity_ids: rep.config.entity_ids ?? [], summary: rep.config.summary, amec_id: v || null }))}
+              options={[{ value: '', label: 'None' }, ...(amecs.data?.evaluations ?? []).map((a: any) => ({ value: a.id, label: `${a.title} (${a.date_from} → ${a.date_to})` }))]}
+            />
+          </Card>
+        )}
+        {canEdit && rep.status === 'draft' && (
           <Card title="Send for approval">
             <div className="flex flex-wrap gap-s2">{members.data?.members.map((m: any) => { const i = approvers.indexOf(m.id); return <Button size="sm" variant={i >= 0 ? 'default' : 'outline'} className="rounded-full" key={m.id} type="button" aria-pressed={i >= 0} onClick={() => setApprovers(i >= 0 ? approvers.filter((x) => x !== m.id) : [...approvers, m.id])}>{i >= 0 ? `${i + 1}. ` : ''}{m.name}</Button>; })}</div>
             <p className="small muted">Approvers decide in the order you click them. The report is frozen when you send it; editing afterwards cancels the review.</p>
             <Button variant="secondary" disabled={!approvers.length} onClick={() => act(() => api('POST', `/reports/${id}/request-approval`, { approver_ids: approvers }))}>Request approval</Button>
           </Card>
         )}
-        {canEdit && rep.status !== 'draft' && <p><Button variant="secondary" onClick={() => { if (window.confirm('Reopening discards the frozen version, cancels any pending approval and revokes any client link. Continue?')) act(() => api('PUT', `/reports/${id}`, { title: rep.title, campaign_id: rep.campaign_id, date_from: rep.date_from, date_to: rep.date_to, query: rep.config.query, entity_ids: rep.config.entity_ids ?? [], summary: rep.config.summary })); }}>Edit (reopen as draft)</Button></p>}
+        {canEdit && rep.status !== 'draft' && <p><Button variant="secondary" onClick={() => { if (window.confirm('Reopening discards the frozen version, cancels any pending approval and revokes any client link. Continue?')) act(() => api('PUT', `/reports/${id}`, { title: rep.title, campaign_id: rep.campaign_id, date_from: rep.date_from, date_to: rep.date_to, query: rep.config.query, entity_ids: rep.config.entity_ids ?? [], summary: rep.config.summary, amec_id: rep.config.amec_id ?? null })); }}>Edit (reopen as draft)</Button></p>}
         {canPublish && (rep.status === 'approved' || rep.status === 'published' || (rep.status === 'draft' && !me.workspace.require_approval_to_share)) && (
           <Card title="Client sharing">
             <div className="row">
