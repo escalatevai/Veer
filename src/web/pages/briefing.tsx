@@ -202,11 +202,11 @@ export function Briefing() {
 
           <Card title="Capture health" description="Are feeds arriving cleanly?">
             {d.capture.feeds_enabled === 0 ? (
-              <Notice>No feeds are enabled. Add feed URLs in <Link to="/sources">Sources</Link> or add clippings by hand.</Notice>
+              <Notice>No live sources are enabled. Add sources in <Link to="/sources">Sources</Link> or add clippings by hand.</Notice>
             ) : (
               <div className="space-y-3">
                 <Badge tone={d.capture.feeds_failing === 0 && d.capture.feeds_stale === 0 ? 'ok' : 'warn'}>
-                  {d.capture.feeds_failing === 0 && d.capture.feeds_stale === 0 ? 'All feeds healthy' : 'Attention needed'}
+                  {d.capture.feeds_failing === 0 && d.capture.feeds_stale === 0 ? 'All sources healthy' : 'Attention needed'}
                 </Badge>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg border border-border bg-surface-2/60 px-2 py-2.5"><div className="text-lg font-semibold tabular-nums">{d.capture.feeds_enabled}</div><div className="text-[11px] text-muted-foreground">Enabled</div></div>

@@ -1,4 +1,3 @@
-import { XMLParser } from 'fast-xml-parser';
 import {
   canonicalUrl,
   detectLanguage,
@@ -11,8 +10,11 @@ import {
 } from '../shared/text';
 import { audit, jparse, nowIso, SYSTEM, uid } from './db';
 import { evaluateAlerts } from './alerts';
-import { isSafeFeedUrl } from './net';
+import { fetchFeed, fetchSourceItems, type CaptureType, type FeedItem } from './sources';
 import type { Publish } from './realtime';
+
+export { parseFeed, fetchFeed } from './sources';
+export type { FeedItem } from './sources';
 
 export type OutletKind = 'online' | 'print' | 'broadcast' | 'blog' | 'social' | 'wire';
 export type Origin = 'feed' | 'manual' | 'import' | 'demo';
@@ -107,77 +109,6 @@ export async function insertArticle(
   return { status: 'inserted', id, groupId };
 }
 
-// ───────────── RSS / Atom ─────────────
-
-export interface FeedItem {
-  title: string;
-  link: string | null;
-  published: string | null;
-  summary: string | null;
-}
-
-const xml = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '@_',
-  textNodeName: '#text',
-  trimValues: true,
-  processEntities: true,
-});
-
-const text = (v: unknown): string => {
-  if (v == null) return '';
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number') return String(v);
-  if (typeof v === 'object' && '#text' in (v as object)) return String((v as Record<string, unknown>)['#text']);
-  return '';
-};
-const arr = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
-
-export function parseFeed(body: string): FeedItem[] {
-  const doc = xml.parse(body);
-  const items: FeedItem[] = [];
-  const rssItems = arr<Record<string, unknown>>(doc?.rss?.channel?.item ?? doc?.['rdf:RDF']?.item);
-  for (const it of rssItems) {
-    items.push({
-      title: text(it.title),
-      link: text(it.link) || text(it.guid) || null,
-      published: text(it.pubDate) || text(it['dc:date']) || null,
-      summary: text(it.description) || text(it['content:encoded']) || null,
-    });
-  }
-  for (const e of arr<Record<string, unknown>>(doc?.feed?.entry)) {
-    const links = arr<Record<string, unknown>>(e.link as never);
-    const alt = links.find((l) => !l['@_rel'] || l['@_rel'] === 'alternate') ?? links[0];
-    items.push({
-      title: text(e.title),
-      link: (alt?.['@_href'] as string) ?? null,
-      published: text(e.published) || text(e.updated) || null,
-      summary: text(e.summary) || text(e.content) || null,
-    });
-  }
-  return items.filter((i) => i.title);
-}
-
-const MAX_FEED_CHARS = 2_000_000;
-
-export async function fetchFeed(url: string): Promise<FeedItem[]> {
-  if (!isSafeFeedUrl(url)) throw new Error('unsafe or non-https feed url');
-  const res = await fetch(url, {
-    headers: {
-      'user-agent': 'VeerBot/0.1 (media monitoring; RSS reader)',
-      accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8',
-    },
-    signal: AbortSignal.timeout(10_000),
-    redirect: 'follow',
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = await res.text();
-  if (body.length > MAX_FEED_CHARS) throw new Error('feed too large');
-  const items = parseFeed(body);
-  if (!items.length) throw new Error('no items parsed (not an RSS/Atom feed?)');
-  return items;
-}
-
 // ───────────── Runner ─────────────
 
 interface OutletRow {
@@ -186,6 +117,7 @@ interface OutletRow {
   name: string;
   kind: OutletKind;
   feed_url: string;
+  capture_type: string;
   languages: string;
   feed_consecutive_failures: number;
 }
@@ -221,7 +153,7 @@ export async function runIngest(
     const backoff = new Date(Date.now() - 6 * 3600_000).toISOString();
     const { results: outlets } = await db
       .prepare(
-        `SELECT id, workspace_id, name, kind, feed_url, languages, feed_consecutive_failures FROM outlets
+        `SELECT id, workspace_id, name, kind, feed_url, capture_type, languages, feed_consecutive_failures FROM outlets
          WHERE workspace_id = ? AND feed_enabled = 1 AND feed_url IS NOT NULL
            AND (feed_consecutive_failures < 5 OR feed_last_attempt_at IS NULL OR feed_last_attempt_at < ?)
          ORDER BY COALESCE(feed_last_attempt_at, '') ASC LIMIT ?`,
@@ -246,11 +178,15 @@ export async function runIngest(
         const o = outlets[next++];
         run.attempted++;
         const attempt = nowIso();
+        const captureType: CaptureType = o.capture_type === 'sitemap' || o.capture_type === 'page' ? o.capture_type : 'rss';
+        let seen = 0;
         try {
-          const items = await fetcher(o.feed_url);
+          // The fetcher override exists for tests and applies to RSS feeds only.
+          const items = opts.fetcher && captureType === 'rss' ? await opts.fetcher(o.feed_url) : await fetchSourceItems(captureType, o.feed_url);
           let fresh = 0;
           for (const it of items.slice(0, 100)) {
             run.seen++;
+            seen++;
             const r = await insertArticle(
               db,
               ws.id,
@@ -273,22 +209,37 @@ export async function runIngest(
             }
           }
           run.fresh += fresh;
-          await db
-            .prepare(
-              `UPDATE outlets SET feed_last_attempt_at = ?, feed_last_success_at = ?, feed_last_error = NULL,
-                 feed_consecutive_failures = 0 WHERE id = ?`,
-            )
-            .bind(attempt, attempt, o.id)
-            .run();
+          await db.batch([
+            db
+              .prepare(
+                `UPDATE outlets SET feed_last_attempt_at = ?, feed_last_success_at = ?, feed_last_error = NULL,
+                   feed_consecutive_failures = 0 WHERE id = ?`,
+              )
+              .bind(attempt, attempt, o.id),
+            db
+              .prepare(
+                `INSERT INTO source_events (id, workspace_id, outlet_id, outlet_name, event, status, capture_type, url,
+                   items_seen, items_new, error, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+              )
+              .bind(uid(), ws.id, o.id, o.name, 'capture', 'ok', captureType, o.feed_url, seen, fresh, null, attempt),
+          ]);
         } catch (e) {
           run.failed++;
-          await db
-            .prepare(
-              `UPDATE outlets SET feed_last_attempt_at = ?, feed_last_error = ?,
-                 feed_consecutive_failures = feed_consecutive_failures + 1 WHERE id = ?`,
-            )
-            .bind(attempt, String((e as Error).message).slice(0, 300), o.id)
-            .run();
+          const msg = String((e as Error).message).slice(0, 300);
+          await db.batch([
+            db
+              .prepare(
+                `UPDATE outlets SET feed_last_attempt_at = ?, feed_last_error = ?,
+                   feed_consecutive_failures = feed_consecutive_failures + 1 WHERE id = ?`,
+              )
+              .bind(attempt, msg, o.id),
+            db
+              .prepare(
+                `INSERT INTO source_events (id, workspace_id, outlet_id, outlet_name, event, status, capture_type, url,
+                   items_seen, items_new, error, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+              )
+              .bind(uid(), ws.id, o.id, o.name, 'capture', 'failed', captureType, o.feed_url, 0, 0, msg, attempt),
+          ]);
         }
       }
     };

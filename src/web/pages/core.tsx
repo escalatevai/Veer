@@ -439,12 +439,12 @@ export function Dashboard() {
           <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-warn/30 bg-warn/5 px-3.5 py-2.5 text-xs text-warn">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             {feeds.feeds_enabled === 0
-              ? 'No feeds are enabled, so nothing is captured automatically.'
-              : `Feed health: ${feeds.feeds_enabled} enabled · ${feeds.feeds_failing} failing · ${feeds.feeds_without_recent_success} quiet 6h+.`}
+              ? 'No live sources are enabled, so nothing is captured automatically.'
+              : `Source health: ${feeds.feeds_enabled} live · ${feeds.feeds_failing} failing · ${feeds.feeds_without_recent_success} stale.`}
             <Link to="/sources" className="font-medium underline">Open Sources</Link>
           </div>
         )}
-        {feedsOk && <p className="mb-0 mt-3 text-[11px] text-muted-foreground">Capture: {feeds.feeds_enabled} feeds enabled, all healthy. Last run {fmtDate(feeds.last_run_finished_at)}.</p>}
+        {feedsOk && <p className="mb-0 mt-3 text-[11px] text-muted-foreground">Capture: {feeds.feeds_enabled} sources live, all healthy. Last run {fmtDate(feeds.last_run_finished_at)}.</p>}
       </section>
 
       {/* Quick actions */}

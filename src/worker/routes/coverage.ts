@@ -8,6 +8,7 @@ import { body, csvResponse, notFound, paging, toCsv } from '../util';
 import { filterFromParams, searchStories, buildFilter } from '../search';
 import { insertArticle, loadCandidates, runIngest } from '../ingest';
 import { isSafeFeedUrl } from '../net';
+import { sourceHealth } from '../sources';
 import { freshness } from '../../shared/stats';
 import { loadDemoData, removeDemoData } from '../seed';
 import type { Lang } from '../../shared/text';
@@ -131,6 +132,7 @@ const outletBody = z.object({
   audience_as_of: z.string().max(40).nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
   feed_url: z.string().url().max(500).nullable().optional(),
+  capture_type: z.enum(['rss', 'sitemap', 'page']).optional(),
   feed_enabled: z.boolean().optional(),
   info_source: z.string().trim().max(300).nullable().optional(),
 });
@@ -180,7 +182,7 @@ coverage.patch('/outlets/:id', requireRole('analyst'), async (c) => {
   const map: Record<string, unknown> = {
     name: b.name, kind: b.kind, languages: b.languages && JSON.stringify(b.languages), state: b.state, city: b.city, website: b.website,
     audience_estimate: b.audience_estimate, audience_source: b.audience_source, audience_as_of: b.audience_as_of, notes: b.notes,
-    feed_url: b.feed_url, feed_enabled: b.feed_enabled === undefined ? undefined : b.feed_enabled ? 1 : 0, info_source: b.info_source,
+    feed_url: b.feed_url, capture_type: b.capture_type, feed_enabled: b.feed_enabled === undefined ? undefined : b.feed_enabled ? 1 : 0, info_source: b.info_source,
   };
   const keys = Object.keys(map).filter((k) => map[k] !== undefined);
   if (!keys.length) return c.json({ ok: true });
@@ -215,19 +217,33 @@ coverage.delete('/outlets/:id', requireRole('manager'), async (c) => {
 coverage.get('/capture/status', async (c) => {
   const wsId = c.get('wsId');
   const { results: feeds } = await c.env.DB.prepare(
-    `SELECT id, name, feed_url, feed_enabled, feed_last_attempt_at, feed_last_success_at, feed_last_error, feed_consecutive_failures
+    `SELECT id, name, website, feed_url, capture_type, feed_enabled, feed_last_attempt_at, feed_last_success_at, feed_last_error, feed_consecutive_failures
      FROM outlets WHERE workspace_id = ? AND feed_url IS NOT NULL ORDER BY name`,
   ).bind(wsId).all<Record<string, unknown>>();
   const { results: runs } = await c.env.DB.prepare('SELECT * FROM ingest_runs WHERE workspace_id = ? ORDER BY started_at DESC LIMIT 20').bind(wsId).all();
+  const { results: events } = await c.env.DB.prepare(
+    `SELECT e.id, e.outlet_id, e.outlet_name, e.event, e.status, e.capture_type, e.url, e.items_seen, e.items_new, e.error, e.at
+     FROM source_events e WHERE e.workspace_id = ? ORDER BY e.at DESC LIMIT 40`,
+  ).bind(wsId).all();
   const no_feed = await c.env.DB.prepare(`SELECT COUNT(*) AS n FROM outlets WHERE workspace_id = ? AND feed_url IS NULL`).bind(wsId).first<{ n: number }>();
+  const mapped = feeds.map((f) => {
+    const h = sourceHealth(f as never);
+    return { ...f, feed_enabled: !!f.feed_enabled, capture_type: (f.capture_type as string) ?? 'rss', health: h.health, stale: h.stale };
+  });
+  const summary = {
+    live: mapped.filter((f) => f.health === 'ok').length,
+    degraded: mapped.filter((f) => f.health === 'degraded').length,
+    failing: mapped.filter((f) => f.health === 'failing').length,
+    paused: mapped.filter((f) => f.health === 'paused').length,
+    pending: mapped.filter((f) => f.health === 'pending').length,
+  };
   return c.json({
-    feeds: feeds.map((f) => ({
-      ...f, feed_enabled: !!f.feed_enabled,
-      health: !f.feed_enabled ? 'paused' : (f.feed_consecutive_failures as number) >= 3 ? 'failing' : f.feed_last_error ? 'degraded' : f.feed_last_success_at ? 'ok' : 'pending',
-    })),
+    feeds: mapped,
+    summary,
     runs,
+    events,
     outlets_without_feed: no_feed?.n ?? 0,
-    note: 'Only outlets with an enabled RSS/Atom feed are captured automatically. Print, broadcast and social coverage enters via manual clippings or CSV import.',
+    note: 'Outlets with an enabled source are captured every 15 minutes. A source can be an RSS/Atom feed, a sitemap or a public article listing page. Print, broadcast and social coverage enters via manual clippings or CSV import.',
   });
 });
 

@@ -14,6 +14,7 @@ import { freebuff } from './routes/freebuff';
 import { briefing } from './routes/briefing';
 import { insights } from './routes/insights';
 import { amec } from './routes/amec';
+import { sources } from './routes/sources';
 import { requireAuth } from './auth';
 import { makePublish } from './realtime';
 import { enrichHook } from './hooks';
@@ -55,6 +56,7 @@ api.route('/freebuff', freebuff);
 api.route('/briefing', briefing);
 api.route('/insights', insights);
 api.route('/amec', amec);
+api.route('/sources', sources);
 api.get('/realtime', requireAuth, async (c) => {
   if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'Expected a WebSocket upgrade' }, 426);
   // Browsers do not apply CORS to WebSockets, so the Origin must be checked explicitly.

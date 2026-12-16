@@ -38,6 +38,8 @@ const STARTER: Starter[] = [
   { name: 'Malaysia Nanban', kind: 'print', languages: ['ta'], website: '' },
 ];
 
+export const STARTER_OUTLETS = STARTER;
+
 export async function seedStarterOutlets(db: D1Database, wsId: string): Promise<number> {
   const stmts = STARTER.map((o) =>
     db

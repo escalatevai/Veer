@@ -258,7 +258,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Data',
     items: [
-      { to: '/sources', label: 'Sources', icon: Rss, hint: 'Outlets, feeds and clippings' },
+      { to: '/sources', label: 'Sources', icon: Rss, hint: 'Live sources, health and clippings' },
       { to: '/contacts', label: 'Contacts', icon: Users, min: 'analyst', hint: 'Media contacts with provenance' },
     ],
   },
