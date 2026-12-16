@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, BarChart3, Bell, CheckCircle2, Command, FileText, FolderKanban, LayoutDashboard, ListChecks, Loader2, LogOut, Moon,
-  Newspaper, Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Users, type LucideIcon,
+  Newspaper, Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Target, Users, type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
 import { api, fmtDay, LANG_LABEL, KIND_LABEL } from './api';
@@ -251,6 +251,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: '/tasks', label: 'Tasks', icon: ListChecks, hint: 'Tasks assigned to you across campaigns' },
       { to: '/campaigns', label: 'Campaigns', icon: FolderKanban, hint: 'Shared folders, tasks and approvals' },
       { to: '/reports', label: 'Reports', icon: FileText, hint: 'Client-ready coverage reports' },
+      { to: '/amec', label: 'AMEC', icon: Target, hint: 'AMEC evaluation framework: outputs, outtakes, outcomes, impact' },
       { to: '/approvals', label: 'Approvals', icon: CheckCircle2, hint: 'Review statements and reports in order' },
     ],
   },
