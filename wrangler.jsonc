@@ -29,11 +29,21 @@
   "ai": { "binding": "AI" },
   "vars": {
     "ALLOW_SIGNUP": "false",
-    "AI_TEXT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    // Open access: no sign-in while the product is being built. Set "false" when auth is added back.
+    "OPEN_ACCESS": "true",
+    // Workers AI: one suitable model per feature (all run through the AI binding above).
     "AI_EMBED_MODEL": "@cf/baai/bge-m3",
     "AI_MERGE_THRESHOLD": "0.82",
-    // Freebuff Developer API base URL. The API key is a secret: wrangler secret put FREEBUFF_API_KEY
-    "FREEBUFF_BASE_URL": "https://freebuff.com/api/v1/paid"
+    // SEA-LION: tuned for Southeast Asian languages. Best for bulk sentiment labels and headline translation.
+    "AI_MODEL_CLASSIFY": "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
+    "AI_MODEL_TRANSLATE": "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
+    // Qwen 3.8 27B: strong multilingual writing for reports, briefings, insights and AMEC narratives.
+    "AI_MODEL_SUMMARY": "@cf/qwen/qwen3.8-27b",
+    "AI_MODEL_BRIEFING": "@cf/qwen/qwen3.8-27b",
+    "AI_MODEL_INSIGHTS": "@cf/qwen/qwen3.8-27b",
+    "AI_MODEL_AMEC": "@cf/qwen/qwen3.8-27b",
+    // Llama 3.3 70B: general assistant chat.
+    "AI_MODEL_CHAT": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
   },
   "observability": { "enabled": true }
 }

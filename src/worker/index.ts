@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv, Env } from './env';
-import { csrfGuard } from './auth';
+import { csrfGuard, openAccess } from './auth';
 import { authRoutes, wsRoutes } from './routes/auth';
 import { coverage } from './routes/coverage';
 import { contacts } from './routes/contacts';
@@ -10,7 +10,6 @@ import { alerts, auditRoutes, dashboard } from './routes/alerts';
 import { reports, publicReports } from './routes/reports';
 import { runIngest } from './ingest';
 import { ai } from './routes/ai';
-import { freebuff } from './routes/freebuff';
 import { briefing } from './routes/briefing';
 import { insights } from './routes/insights';
 import { amec } from './routes/amec';
@@ -52,16 +51,15 @@ api.route('/alerts', alerts);
 api.route('/audit', auditRoutes);
 api.route('/dashboard', dashboard);
 api.route('/ai', ai);
-api.route('/freebuff', freebuff);
 api.route('/briefing', briefing);
 api.route('/insights', insights);
 api.route('/amec', amec);
 api.route('/sources', sources);
 api.get('/realtime', requireAuth, async (c) => {
   if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'Expected a WebSocket upgrade' }, 426);
-  // Browsers do not apply CORS to WebSockets, so the Origin must be checked explicitly.
+  // Browsers do not apply CORS to WebSockets, so the Origin must be checked explicitly (security comes later).
   const origin = c.req.header('origin');
-  if (!origin || new URL(origin).host !== new URL(c.req.url).host) return c.json({ error: 'Cross-origin WebSocket blocked' }, 403);
+  if (!openAccess(c.env) && (!origin || new URL(origin).host !== new URL(c.req.url).host)) return c.json({ error: 'Cross-origin WebSocket blocked' }, 403);
   return c.env.HUB.get(c.env.HUB.idFromName(c.get('wsId'))).fetch(new Request('https://hub/ws', c.req.raw));
 });
 api.route('/', coverage);
