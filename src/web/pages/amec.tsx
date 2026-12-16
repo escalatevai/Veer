@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BarChart3, FileText, Globe, Newspaper, Target, Trash2 } from 'lucide-react';
+import { BarChart3, FileText, Globe, Newspaper, Sparkles, Target, Trash2 } from 'lucide-react';
 import { api, fmtDate, fmtDay } from '../api';
 import { Badge, Bars, Card, Empty, ErrorBox, Field, Loading, Notice, PageHeader, Select, Stat, useCan, useLoad } from '../components';
 import { Button } from '@/components/ui/button';
@@ -128,7 +128,22 @@ function AmecEditor({ id, data, onSaved }: { id: string; data: any; onSaved: () 
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+
+  const draftAi = async () => {
+    setAiBusy(true); setErr(null);
+    try {
+      const r = await api('POST', `/amec/${id}/draft`);
+      setF((prev) => ({
+        ...prev,
+        outtakes: prev.outtakes.trim() ? prev.outtakes : r.outtakes,
+        outcomes: prev.outcomes.trim() ? prev.outcomes : r.outcomes,
+        impact: prev.impact.trim() ? prev.impact : r.impact,
+      }));
+      setInfo('AI draft added to empty fields. Edit it, add your real evidence and sources, then save.');
+    } catch (x) { setErr((x as Error).message); } finally { setAiBusy(false); }
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,7 +272,10 @@ function AmecEditor({ id, data, onSaved }: { id: string; data: any; onSaved: () 
         {canEdit && (
           <div className="flex flex-wrap items-center gap-3">
             <Button disabled={busy}>{busy ? 'Saving…' : 'Save evaluation'}</Button>
-            <span className="text-xs text-muted-foreground">Outputs are live, so they always match current coverage for this scope.</span>
+            <Button type="button" variant="secondary" disabled={aiBusy} onClick={draftAi}>
+              <Sparkles className="h-4 w-4" /> {aiBusy ? 'Drafting…' : 'Draft outtakes, outcomes and impact with AI'}
+            </Button>
+            <span className="text-xs text-muted-foreground">Outputs are live, so they always match current coverage for this scope. AI drafts only fill empty fields.</span>
           </div>
         )}
       </form>

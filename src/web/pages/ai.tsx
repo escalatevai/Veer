@@ -31,7 +31,17 @@ export function AiReview() {
         <Stat value={s.recent_failures} label="Model failures, last hour" tone={s.recent_failures ? 'danger' : undefined} icon={Bell} hint={s.recent_failures ? 'Check recent calls below' : 'No failures'} />
       </div>
       <Card title="Run now" actions={canRun && <Button disabled={busy || !s.enabled} onClick={async () => { setBusy(true); setInfo(null); try { const r = await api('POST', '/ai/run'); setInfo(`Processed ${r.processed}: ${r.sentiment} sentiment suggestions, ${r.translated} translations, ${r.merge_suggestions} new duplicate suggestions.`); setErr(null); st.reload(); mg.reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>{busy ? 'Working…' : 'Process recent articles'}</Button>}>
-        <p className="small muted">Runs automatically after each capture. Models: text <code>{s.models.text}</code>; embeddings <code>{s.models.embeddings}</code>. Duplicate threshold {s.merge_threshold} (uncalibrated; tune on your own labelled pairs). {!s.binding_available && 'The AI binding is not available on this deployment.'}</p>
+        <p className="small muted">Runs automatically after each capture. Provider: <code>{s.provider ?? 'none'}</code>. Duplicate threshold {s.merge_threshold} (uncalibrated; tune on your own labelled pairs). {!s.binding_available && 'Workers AI is not available here. Local preview has no Workers AI binding; it is on when the app runs on Cloudflare with the AI binding.'}</p>
+        {s.models?.routing && (
+          <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+            {Object.entries(s.models.routing as Record<string, string>).map(([feature, model]) => (
+              <div key={feature} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-2/50 px-3 py-2">
+                <span className="capitalize text-muted-foreground">{feature}</span>
+                <code className="text-foreground">{model}</code>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
       <Card title="Possible duplicate stories (including across languages)">
         {mg.error ? <ErrorBox message={mg.error} /> : mg.loading ? <Loading /> : !mg.data?.merges?.length ? <Empty>No suggestions waiting.</Empty> : mg.data.merges.map((m: any) => (
