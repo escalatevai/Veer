@@ -7,6 +7,7 @@ import { audit, auditStmt, nowIso, uid } from '../db';
 import { body, notFound } from '../util';
 import { computeCoverage } from '../analytics';
 import { parseQuery } from '../../shared/text';
+import { aiConfig, budget, draftAmec, logUsage, modelFor } from '../ai';
 
 /**
  * AMEC Integrated Evaluation Framework evaluations.
@@ -33,7 +34,6 @@ const evalBody = z.object({
   impact: z.string().trim().max(4000).default(''),
   method: z.string().trim().max(4000).default(''),
 });
-
 amec.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT a.id, a.title, a.date_from, a.date_to, a.campaign_id, a.created_at, a.updated_at,
@@ -60,13 +60,11 @@ export async function loadAmecReview(db: D1Database, wsId: string, id: string) {
   });
   return { evaluation: row, outputs, warnings: row.query ? parseQuery(row.query as string).warnings : [] };
 }
-
 amec.get('/:id', async (c) => {
   const data = await loadAmecReview(c.env.DB, c.get('wsId'), c.req.param('id'));
   if (!data) notFound();
   return c.json(data);
 });
-
 amec.post('/', requireRole('analyst'), async (c) => {
   const b = await body(c, evalBody);
   if (b.date_to < b.date_from) throw new HTTPException(400, { message: 'End date is before start date' });
@@ -84,7 +82,6 @@ amec.post('/', requireRole('analyst'), async (c) => {
   ]);
   return c.json({ id }, 201);
 });
-
 amec.put('/:id', requireRole('analyst'), async (c) => {
   const b = await body(c, evalBody);
   if (b.date_to < b.date_from) throw new HTTPException(400, { message: 'End date is before start date' });
@@ -98,6 +95,45 @@ amec.put('/:id', requireRole('analyst'), async (c) => {
   if (!r.meta.changes) notFound();
   await audit(c.env.DB, c.get('wsId'), actor(c), 'amec.updated', 'amec', c.req.param('id'), { title: b.title });
   return c.json({ ok: true });
+});
+
+// AI draft for outtakes, outcomes and impact. Uses the 'amec' model; the person edits and saves.
+amec.post('/:id/draft', requireRole('analyst'), async (c) => {
+  const wsId = c.get('wsId');
+  const data = await loadAmecReview(c.env.DB, wsId, c.req.param('id'));
+  if (!data) notFound();
+  const cfg = aiConfig(c.env);
+  if (!c.env.AI) {
+    throw new HTTPException(503, { message: 'The Workers AI binding is not available on this deployment. Deploy on Cloudflare with the AI binding enabled.' });
+  }
+  const bud = await budget(c.env.DB, wsId);
+  if (!bud.enabled) throw new HTTPException(409, { message: 'AI is not enabled for this workspace' });
+  if (bud.remaining < 3) throw new HTTPException(409, { message: 'Daily AI budget used up' });
+  const ev = data.evaluation as Record<string, unknown>;
+  const m = data.outputs.measured;
+  const facts = {
+    title: ev.title, objective: ev.objective, audiences: ev.audiences, activities: ev.activities,
+    period: { from: ev.date_from, to: ev.date_to },
+    measured_outputs: {
+      stories: m.stories, articles: m.articles, outlets: m.outlets,
+      by_language: m.by_language, by_channel: m.by_kind,
+      top_outlets: m.top_outlets.slice(0, 5),
+      most_carried_stories: m.top_stories.slice(0, 5).map((s) => ({ headline: s.title, outlets: s.outlets, articles: s.articles })),
+      analyst_tagged_sentiment: { tagged: data.outputs.analyst_tagged.tagged, of: m.articles, positive: data.outputs.analyst_tagged.positive, neutral: data.outputs.analyst_tagged.neutral, negative: data.outputs.analyst_tagged.negative, mixed: data.outputs.analyst_tagged.mixed },
+    },
+    existing_team_notes: { outtakes: ev.outtakes, outcomes: ev.outcomes, impact: ev.impact, method: ev.method },
+  };
+  const model = modelFor(cfg, 'amec');
+  try {
+    const draft = await draftAmec(c.env.AI, cfg, facts);
+    await logUsage(c.env.DB, wsId, c.get('user').id, 'amec', model, 3, true);
+    await audit(c.env.DB, wsId, actor(c), 'ai.amec_drafted', 'amec', c.req.param('id'), { model });
+    return c.json({ ...draft, model, note: 'AI draft. Edit it, add your real evidence and sources, then save. Do not save figures the model made up.' });
+  } catch (e) {
+    if (e instanceof HTTPException) throw e;
+    await logUsage(c.env.DB, wsId, c.get('user').id, 'amec', model, 3, false, (e as Error).message);
+    throw new HTTPException(502, { message: `The AI model call failed: ${(e as Error).message}` });
+  }
 });
 
 amec.delete('/:id', requireRole('manager'), async (c) => {

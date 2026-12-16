@@ -132,3 +132,28 @@ export async function removeDemoData(db: D1Database, wsId: string): Promise<numb
   await db.prepare(`DELETE FROM outlets WHERE workspace_id = ? AND info_source = 'Veer demo data'`).bind(wsId).run();
   return r.meta.changes;
 }
+
+// ───────────── Open access workspace ─────────────
+// With OPEN_ACCESS on (the default while security is added later), visitors enter this shared
+// workspace as its owner without signing in. It is created on first use, with starter outlets,
+// clearly labelled sample coverage and AI features switched on.
+export const OPEN_USER = { id: 'open-owner', email: 'demo@veer.local', name: 'Demo Owner' };
+export const OPEN_WS = 'open-workspace';
+
+export async function ensureOpenWorkspace(db: D1Database): Promise<void> {
+  const now = nowIso();
+  const ws = await db
+    .prepare('INSERT OR IGNORE INTO workspaces (id,name,created_at,ai_enabled,ai_daily_limit) VALUES (?,?,?,?,?)')
+    .bind(OPEN_WS, 'Veer Demo', now, 1, 500000)
+    .run();
+  await db.batch([
+    db.prepare('INSERT OR IGNORE INTO users (id,email,name,password_hash,created_at) VALUES (?,?,?,?,?)')
+      .bind(OPEN_USER.id, OPEN_USER.email, OPEN_USER.name, '!', now),
+    db.prepare('INSERT OR IGNORE INTO memberships (workspace_id,user_id,role,created_at) VALUES (?,?,?,?)')
+      .bind(OPEN_WS, OPEN_USER.id, 'owner', now),
+  ]);
+  if (ws.meta.changes) {
+    await seedStarterOutlets(db, OPEN_WS);
+    await loadDemoData(db, OPEN_WS);
+  }
+}
