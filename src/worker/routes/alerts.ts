@@ -175,24 +175,79 @@ dashboard.use('*', requireAuth);
 dashboard.get('/', async (c) => {
   const ws = c.get('wsId');
   const one = async <T,>(sql: string, ...p: unknown[]) => c.env.DB.prepare(sql).bind(ws, ...p).first<T>();
+  const all = async <T,>(sql: string, ...p: unknown[]) => (await c.env.DB.prepare(sql).bind(ws, ...p).all<T>()).results;
   const since24 = isoMinutesAgo(24 * 60);
-  const [cov, alertsOpen, myTasks, approvals, lastRun] = await Promise.all([
+  const since48 = isoMinutesAgo(48 * 60);
+  const since7d = isoMinutesAgo(7 * 24 * 60);
+  const [cov, prevCov, alertsOpen, myTasks, approvals, lastRun, totalStories] = await Promise.all([
     one<{ articles: number; stories: number }>('SELECT COUNT(*) AS articles, COUNT(DISTINCT group_id) AS stories FROM articles WHERE workspace_id = ? AND ts >= ?', since24),
-    one<{ n: number; critical: number }>(`SELECT COUNT(*) AS n, SUM(severity='critical') AS critical FROM alerts WHERE workspace_id = ? AND status = 'open'`),
+    one<{ articles: number; stories: number }>('SELECT COUNT(*) AS articles, COUNT(DISTINCT group_id) AS stories FROM articles WHERE workspace_id = ? AND ts >= ? AND ts < ?', since48, since24),
+    one<{ n: number; critical: number; high: number; medium: number; low: number }>(`SELECT COUNT(*) AS n, SUM(severity='critical') AS critical, SUM(severity='high') AS high,
+       SUM(severity='medium') AS medium, SUM(severity='low') AS low FROM alerts WHERE workspace_id = ? AND status = 'open'`),
     one<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE workspace_id = ? AND assignee_id = ? AND status != 'done'`, c.get('user').id),
     one<{ n: number }>(`SELECT COUNT(*) AS n FROM approvals a JOIN approval_steps s ON s.approval_id = a.id
        WHERE a.workspace_id = ? AND a.status = 'pending' AND s.approver_id = ? AND s.status = 'pending'
          AND s.step_order = (SELECT MIN(step_order) FROM approval_steps WHERE approval_id = a.id AND status = 'pending')`, c.get('user').id),
     one<{ finished_at: string }>('SELECT finished_at FROM ingest_runs WHERE workspace_id = ? ORDER BY started_at DESC LIMIT 1'),
+    one<{ n: number }>('SELECT COUNT(DISTINCT group_id) AS n FROM articles WHERE workspace_id = ?'),
   ]);
   const feedRow = await c.env.DB.prepare(
     `SELECT SUM(feed_enabled = 1) AS enabled, SUM(feed_enabled = 1 AND feed_consecutive_failures >= 3) AS failing,
             SUM(feed_enabled = 1 AND (feed_last_success_at IS NULL OR feed_last_success_at < ?)) AS stale FROM outlets WHERE workspace_id = ?`,
   ).bind(isoMinutesAgo(6 * 60), ws).first<{ enabled: number | null; failing: number | null; stale: number | null }>();
+
+  const [timeline, sent, latest, topAlerts] = await Promise.all([
+    // Stories per Malaysia Time day for the last 7 days (measured).
+    all<{ day: string; stories: number; articles: number }>(
+      `SELECT substr(datetime(ts, '+8 hours'), 1, 10) AS day, COUNT(DISTINCT group_id) AS stories, COUNT(*) AS articles
+       FROM articles WHERE workspace_id = ? AND ts >= ? GROUP BY day ORDER BY day`,
+      since7d,
+    ),
+    // Sentiment in the last 7 days; only analyst-tagged articles count towards the split.
+    one<{ articles: number; tagged: number; positive: number; neutral: number; negative: number; mixed: number }>(
+      `SELECT COUNT(*) AS articles, SUM(sentiment IS NOT NULL) AS tagged,
+              SUM(sentiment='positive') AS positive, SUM(sentiment='neutral') AS neutral,
+              SUM(sentiment='negative') AS negative, SUM(sentiment='mixed') AS mixed
+       FROM articles WHERE workspace_id = ? AND ts >= ?`,
+      since7d,
+    ),
+    // Latest distinct stories, newest first.
+    all<{ id: string; group_id: string; title: string; outlet_name: string; kind: string; language: string; url: string | null; ts: string; sentiment: string | null; origin: string }>(
+      `SELECT id, group_id, title, outlet_name, kind, language, url, ts, sentiment, origin FROM (
+         SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.group_id ORDER BY a.ts DESC, a.id DESC) AS rn
+         FROM articles a WHERE a.workspace_id = ?
+       ) WHERE rn = 1 ORDER BY ts DESC LIMIT 5`,
+    ),
+    all<{ id: string; title: string; severity: string; rule_name: string; triggered_at: string; detail: string }>(
+      `SELECT id, title, severity, rule_name, triggered_at, detail FROM alerts
+       WHERE workspace_id = ? AND status = 'open'
+       ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, triggered_at DESC LIMIT 2`,
+    ),
+  ]);
+
   return c.json({
     last_24h: cov,
+    prev_24h: prevCov,
+    total_stories: totalStories?.n ?? 0,
+    timeline_7d: timeline,
+    sentiment_7d: {
+      articles: sent?.articles ?? 0,
+      tagged: sent?.tagged ?? 0,
+      positive: sent?.positive ?? 0,
+      neutral: sent?.neutral ?? 0,
+      negative: sent?.negative ?? 0,
+      mixed: sent?.mixed ?? 0,
+    },
+    latest_stories: latest,
+    top_alerts: topAlerts.map((a) => ({ ...a, detail: jparse(a.detail as string, {}) })),
     open_alerts: alertsOpen?.n ?? 0,
     open_critical_alerts: alertsOpen?.critical ?? 0,
+    open_by_severity: {
+      critical: alertsOpen?.critical ?? 0,
+      high: alertsOpen?.high ?? 0,
+      medium: alertsOpen?.medium ?? 0,
+      low: alertsOpen?.low ?? 0,
+    },
     my_open_tasks: myTasks?.n ?? 0,
     approvals_waiting_on_me: approvals?.n ?? 0,
     capture: { feeds_enabled: feedRow?.enabled ?? 0, feeds_failing: feedRow?.failing ?? 0, feeds_without_recent_success: feedRow?.stale ?? 0, last_run_finished_at: lastRun?.finished_at ?? null },

@@ -18,6 +18,7 @@ import { CampaignDetail, Campaigns, PublicReport, ReportDetail, Reports } from '
 try {
   const saved = localStorage.getItem('veer:theme');
   if (saved === 'light' || saved === 'dark') document.documentElement.classList.add(saved);
+  else document.documentElement.classList.add('dark');
 } catch { /* storage may be unavailable */ }
 
 function App() {
