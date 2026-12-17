@@ -15,8 +15,8 @@
     {
       "binding": "DB",
       "database_name": "veer",
-      // Created via the Cloudflare connector (APAC).
-      "database_id": "4a8291ae-19c8-4baf-8631-9074754b9295",
+      // Production D1 database in the Cloudflare account.
+      "database_id": "e07e3f9c-8246-44c0-b954-1d19079dbe17",
       "migrations_dir": "migrations"
     }
   ],
