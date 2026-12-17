@@ -68,7 +68,7 @@ npm run dev                  # SPA + Worker on http://127.0.0.1:8787
 
 **Cloudflare resources.** You need a Cloudflare account and a Workers project. In `wrangler.jsonc`, set your own `database_id` from `npx wrangler d1 create veer`, then run `npm run db:migrate:remote` and `npm run deploy`. The Durable Object `WorkspaceHub` is declared there and runs on the free plan. The cron trigger runs every 15 minutes. The `AI` binding is optional; leave it out for an offline local run, or use `npm run dev:ai` with `CLOUDFLARE_API_TOKEN` for Workers AI.
 
-**First account.** The first account created bootstraps the install and its workspace. After that, sign-up is closed while `ALLOW_SIGNUP` is `"false"` (the default in `wrangler.jsonc`). Set `ALLOW_SIGNUP` to `"true"` to allow more sign-ups. Owners can also add team members in **Setup**.
+**First account.** The first account created bootstraps the install and its workspace. After that, sign-up is closed while `ALLOW_SIGNUP` is `"false"` (production in `wrangler.jsonc` sets it to "true"; local dev config may differ). Set `ALLOW_SIGNUP` to `"true"` to allow more sign-ups. Owners can also add team members in **Setup**.
 
 ## Develop
 

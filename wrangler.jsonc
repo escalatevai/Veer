@@ -28,7 +28,7 @@
   // Workers AI. Model ids are overridable below; check the catalogue and your plan's availability.
   "ai": { "binding": "AI" },
   "vars": {
-    "ALLOW_SIGNUP": "false",
+    "ALLOW_SIGNUP": "true",
     // Open access: no sign-in while the product is being built. Set "false" when auth is added back.
     "OPEN_ACCESS": "true",
     // Workers AI: one suitable model per feature (all run through the AI binding above).
