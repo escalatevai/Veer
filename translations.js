@@ -41,6 +41,8 @@ const translations = {
     authErrorExists: "That email is already registered.",
     authErrorRateLimit: "Too many attempts. Try again in 15 minutes.",
     authErrorNetwork: "Cannot reach Veer right now. Try again later.",
+    authErrorPasswordShort: "Use at least 10 characters for the password.",
+    authErrorWorkspaceShort: "Use at least 2 characters for the workspace name.",
     authErrorGeneric: "Something went wrong. Try again."
   },
   bm: {
@@ -85,6 +87,8 @@ const translations = {
     authErrorExists: "E-mel itu sudah didaftarkan.",
     authErrorRateLimit: "Terlalu banyak cubaan. Cuba lagi dalam 15 minit.",
     authErrorNetwork: "Tidak dapat mencapai Veer sekarang. Cuba lagi nanti.",
+    authErrorPasswordShort: "Gunakan sekurang-kurangnya 10 aksara untuk kata laluan.",
+    authErrorWorkspaceShort: "Gunakan sekurang-kurangnya 2 aksara untuk nama ruang kerja.",
     authErrorGeneric: "Ada masalah. Cuba lagi."
   },
   zh: {
@@ -129,6 +133,8 @@ const translations = {
     authErrorExists: "该邮箱已注册。",
     authErrorRateLimit: "尝试次数过多。请在 15 分钟后重试。",
     authErrorNetwork: "目前无法连接 Veer。请稍后再试。",
+    authErrorPasswordShort: "密码至少需要 10 个字符。",
+    authErrorWorkspaceShort: "工作区名称至少需要 2 个字符。",
     authErrorGeneric: "出现问题。请重试。"
   },
   ta: {
@@ -173,6 +179,8 @@ const translations = {
     authErrorExists: "இந்த மின்னஞ்சல் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது.",
     authErrorRateLimit: "பல முயற்சிகள். 15 நிமிடங்களில் மீண்டும் முயற்சிக்கவும்.",
     authErrorNetwork: "இப்போது Veer-ஐ அடைய முடியவில்லை. பிறகு முயற்சிக்கவும்.",
+    authErrorPasswordShort: "கடவுச்சொல்லுக்கு குறைந்தது 10 எழுத்துகள் தேவை.",
+    authErrorWorkspaceShort: "பணியிட பெயருக்கு குறைந்தது 2 எழுத்துகள் தேவை.",
     authErrorGeneric: "ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்."
   }
 };

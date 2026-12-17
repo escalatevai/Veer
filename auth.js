@@ -113,6 +113,18 @@ var VEER_APP_PATH = "/";
     e.preventDefault();
     if (busy) return;
     if (!form.reportValidity()) return;
+    if (mode === "signup") {
+      if (passwordInput.value.length < 10) {
+        showMessage(t("authErrorPasswordShort"));
+        passwordInput.focus();
+        return;
+      }
+      if (workspaceInput.value.trim().length < 2) {
+        showMessage(t("authErrorWorkspaceShort"));
+        workspaceInput.focus();
+        return;
+      }
+    }
 
     var payload =
       mode === "signup"
