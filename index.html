@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veer — Malaysian PR Intelligence Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Sans+Tamil:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-top">
+        <p class="eyebrow" data-i18n="eyebrow">Malaysian PR Intelligence Platform</p>
+        <h1 class="headline">
+          <span data-i18n="headline1">Smarter PR.</span>
+          <span class="accent" data-i18n="headline2">Stronger</span>
+          <span data-i18n="headline3">Reputation.</span>
+        </h1>
+        <p class="lead" data-i18n="lead">Track, analyse and act on Malaysian media intelligence that drives real PR impact.</p>
+
+        <div class="lang-row">
+          <span class="lang-label">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z" />
+            </svg>
+            <span data-i18n="langLabel">Bahasa Malaysia</span>
+          </span>
+          <div class="lang-pills" role="group" aria-label="Language">
+            <button type="button" class="pill active" data-lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="pill" data-lang="bm" aria-pressed="false">BM</button>
+            <button type="button" class="pill" data-lang="zh" aria-pressed="false">中文</button>
+            <button type="button" class="pill" data-lang="ta" aria-pressed="false">தமிழ்</button>
+          </div>
+        </div>
+
+        <div class="cta-row">
+          <a href="#signin" class="btn btn-primary">
+            <span data-i18n="btnSignIn">Sign in</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          <a href="#signin" class="btn btn-secondary">
+            <span data-i18n="btnCreate">Create workspace</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+        </div>
+
+        <div class="signin-card" id="signin">
+          <h2 data-i18n="signTitle">Sign in to Veer</h2>
+          <p class="signin-sub" data-i18n="signSub">Welcome back. Enter your details to continue.</p>
+          <form class="signin-form" onsubmit="return false;">
+            <label for="email" data-i18n="labelEmail">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" />
+            <label for="password" data-i18n="labelPassword">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" />
+          </form>
+        </div>
+      </div>
+
+      <aside class="preview">
+        <div class="preview-card">
+          <header class="preview-head">
+            <div class="brand">
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.7">
+                  <circle cx="12" cy="12" r="8.5" />
+                  <circle cx="12" cy="12" r="3" />
+                  <circle cx="12" cy="12" r="1" fill="#fff" stroke="none" />
+                </svg>
+              </span>
+              <div>
+                <span class="brand-name">Veer<span class="red-dot">.</span></span>
+                <span class="brand-tag" data-i18n="brandTag">Media Intelligence</span>
+              </div>
+            </div>
+            <span class="range-badge">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="4" y="5" width="16" height="15" rx="2.5" />
+                <path d="M4 10h16M8 3v4M16 3v4" />
+              </svg>
+              <span data-i18n="rangeBadge">Last 7 days</span>
+            </span>
+          </header>
+
+          <section class="block">
+            <h3 class="block-label">
+              <span data-i18n="sentimentTitle">Sentiment Overview</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+            </h3>
+            <div class="sentiment-bar" role="img" aria-label="38% positive, 34% neutral, 28% negative" data-i18n-aria="sentimentAria">
+              <div class="seg seg-pos" style="width:38%">38%</div>
+              <div class="seg seg-neu" style="width:34%">34%</div>
+              <div class="seg seg-neg" style="width:28%">28%</div>
+            </div>
+            <div class="legend">
+              <span><i class="dot dot-pos"></i><span data-i18n="tagPos">Positive</span></span>
+              <span><i class="dot dot-neu"></i><span data-i18n="tagNeu">Neutral</span></span>
+              <span><i class="dot dot-neg"></i><span data-i18n="tagNeg">Negative</span></span>
+            </div>
+          </section>
+
+          <hr class="divider" />
+
+          <section class="block">
+            <h3 class="block-label">
+              <span data-i18n="topMentions">Top Mentions</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+            </h3>
+            <ul class="mentions">
+              <li class="mention">
+                <span class="mention-logo" aria-hidden="true">P</span>
+                <div class="mention-body">
+                  <p class="mention-title" data-i18n="mention1Title">New economic corridor sparks investor confidence</p>
+                  <p class="mention-meta" data-i18n="mention1Meta">Demo Daily (sample) · 26 May</p>
+                </div>
+                <span class="tag tag-pos" data-i18n="tagPos">Positive</span>
+              </li>
+              <li class="mention">
+                <span class="mention-logo" aria-hidden="true">P</span>
+                <div class="mention-body">
+                  <p class="mention-title" data-i18n="mention2Title">Ministry clarifies timeline for infrastructure project</p>
+                  <p class="mention-meta" data-i18n="mention2Meta">Demo Business (sample) · 25 May</p>
+                </div>
+                <span class="tag tag-neu" data-i18n="tagNeu">Neutral</span>
+              </li>
+              <li class="mention">
+                <span class="mention-logo" aria-hidden="true">P</span>
+                <div class="mention-body">
+                  <p class="mention-title" data-i18n="mention3Title">NGO raises concerns over environmental impact</p>
+                  <p class="mention-meta" data-i18n="mention3Meta">Demo Wire (sample) · 24 May</p>
+                </div>
+                <span class="tag tag-neg" data-i18n="tagNeg">Negative</span>
+              </li>
+            </ul>
+          </section>
+
+          <p class="preview-note" data-i18n="previewNote">Illustration only. Sample data, not live coverage.</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <script src="translations.js"></script>
+</body>
+</html>
