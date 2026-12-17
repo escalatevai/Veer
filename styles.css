@@ -15,6 +15,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
@@ -203,6 +207,11 @@ body {
   gap: 8px;
 }
 
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
 .signin-form label {
   margin-top: 8px;
   font-size: 13px;
@@ -224,6 +233,69 @@ body {
 .signin-form input:focus {
   border-color: var(--ink);
   box-shadow: 0 0 0 3px rgba(17, 17, 19, 0.08);
+}
+
+.form-message {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #f3c4c9;
+  background: var(--red-bg);
+  color: var(--red-ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.auth-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 13px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--red);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.auth-submit:hover {
+  background: var(--red-dark);
+}
+
+.auth-submit:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.auth-switch {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.auth-switch:hover {
+  color: var(--ink);
+}
+
+.pill:focus-visible,
+.btn:focus-visible,
+.auth-submit:focus-visible,
+.auth-switch:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* ---------- Right column: preview card ---------- */

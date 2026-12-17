@@ -27,7 +27,21 @@ const translations = {
     mention2Meta: "Demo Business (sample) · 25 May",
     mention3Title: "NGO raises concerns over environmental impact",
     mention3Meta: "Demo Wire (sample) · 24 May",
-    previewNote: "Illustration only. Sample data, not live coverage."
+    previewNote: "Illustration only. Sample data, not live coverage.",
+    signTitleSignup: "Create your workspace",
+    signSubSignup: "The first account becomes the workspace owner.",
+    labelName: "Your name",
+    labelWorkspace: "Workspace (your team or agency)",
+    labelPasswordNew: "Password (10+ characters)",
+    authSwitchToSignup: "New to Veer? Create a workspace",
+    authSwitchToLogin: "Already have an account? Sign in",
+    authBusy: "Please wait…",
+    authErrorInvalid: "Incorrect email or password.",
+    authErrorClosed: "Sign-up is closed. Ask a workspace owner to add you.",
+    authErrorExists: "That email is already registered.",
+    authErrorRateLimit: "Too many attempts. Try again in 15 minutes.",
+    authErrorNetwork: "Cannot reach Veer right now. Try again later.",
+    authErrorGeneric: "Something went wrong. Try again."
   },
   bm: {
     htmlLang: "ms",
@@ -57,7 +71,21 @@ const translations = {
     mention2Meta: "Demo Business (contoh) · 25 Mei",
     mention3Title: "NGO bangkitkan kebimbangan kesan alam sekitar",
     mention3Meta: "Demo Wire (contoh) · 24 Mei",
-    previewNote: "Ilustrasi sahaja. Data contoh, bukan liputan sebenar."
+    previewNote: "Ilustrasi sahaja. Data contoh, bukan liputan sebenar.",
+    signTitleSignup: "Cipta ruang kerja anda",
+    signSubSignup: "Akaun pertama menjadi pemilik ruang kerja.",
+    labelName: "Nama anda",
+    labelWorkspace: "Ruang kerja (pasukan atau agensi anda)",
+    labelPasswordNew: "Kata laluan (10+ aksara)",
+    authSwitchToSignup: "Baharu di Veer? Cipta ruang kerja",
+    authSwitchToLogin: "Sudah ada akaun? Log masuk",
+    authBusy: "Sila tunggu…",
+    authErrorInvalid: "E-mel atau kata laluan salah.",
+    authErrorClosed: "Pendaftaran ditutup. Minta pemilik ruang kerja menambah anda.",
+    authErrorExists: "E-mel itu sudah didaftarkan.",
+    authErrorRateLimit: "Terlalu banyak cubaan. Cuba lagi dalam 15 minit.",
+    authErrorNetwork: "Tidak dapat mencapai Veer sekarang. Cuba lagi nanti.",
+    authErrorGeneric: "Ada masalah. Cuba lagi."
   },
   zh: {
     htmlLang: "zh-CN",
@@ -87,7 +115,21 @@ const translations = {
     mention2Meta: "Demo Business（示例）· 5月25日",
     mention3Title: "非政府组织关注环境影响",
     mention3Meta: "Demo Wire（示例）· 5月24日",
-    previewNote: "仅供示意。示例数据，并非实时报道。"
+    previewNote: "仅供示意。示例数据，并非实时报道。",
+    signTitleSignup: "创建工作区",
+    signSubSignup: "第一个账户将成为工作区所有者。",
+    labelName: "您的姓名",
+    labelWorkspace: "工作区（您的团队或机构）",
+    labelPasswordNew: "密码（至少 10 个字符）",
+    authSwitchToSignup: "初次使用 Veer？创建工作区",
+    authSwitchToLogin: "已有账户？登录",
+    authBusy: "请稍候…",
+    authErrorInvalid: "邮箱或密码不正确。",
+    authErrorClosed: "注册已关闭。请让工作区所有者添加您。",
+    authErrorExists: "该邮箱已注册。",
+    authErrorRateLimit: "尝试次数过多。请在 15 分钟后重试。",
+    authErrorNetwork: "目前无法连接 Veer。请稍后再试。",
+    authErrorGeneric: "出现问题。请重试。"
   },
   ta: {
     htmlLang: "ta",
@@ -117,7 +159,21 @@ const translations = {
     mention2Meta: "Demo Business (மாதிரி) · 25 மே",
     mention3Title: "சுற்றுச்சூழல் தாக்கம் குறித்து அரசு சாரா அமைப்பு கவலை",
     mention3Meta: "Demo Wire (மாதிரி) · 24 மே",
-    previewNote: "விளக்கத்திற்காக மட்டும். மாதிரி தரவு, நேரடி செய்தி அல்ல."
+    previewNote: "விளக்கத்திற்காக மட்டும். மாதிரி தரவு, நேரடி செய்தி அல்ல.",
+    signTitleSignup: "உங்கள் பணியிடத்தை உருவாக்குங்கள்",
+    signSubSignup: "முதல் கணக்கு பணியிடத்தின் உரிமையாளர் ஆகும்.",
+    labelName: "உங்கள் பெயர்",
+    labelWorkspace: "பணியிடம் (உங்கள் குழு அல்லது நிறுவனம்)",
+    labelPasswordNew: "கடவுச்சொல் (10+ எழுத்துகள்)",
+    authSwitchToSignup: "Veer-க்கு புதியவரா? பணியிடத்தை உருவாக்குங்கள்",
+    authSwitchToLogin: "ஏற்கனவே கணக்கு உள்ளதா? உள்நுழைய",
+    authBusy: "காத்திருக்கவும்…",
+    authErrorInvalid: "மின்னஞ்சல் அல்லது கடவுச்சொல் தவறு.",
+    authErrorClosed: "பதிவு மூடப்பட்டுள்ளது. பணியிட உரிமையாளரை உங்களைச் சேர்க்கச் சொல்லுங்கள்.",
+    authErrorExists: "இந்த மின்னஞ்சல் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது.",
+    authErrorRateLimit: "பல முயற்சிகள். 15 நிமிடங்களில் மீண்டும் முயற்சிக்கவும்.",
+    authErrorNetwork: "இப்போது Veer-ஐ அடைய முடியவில்லை. பிறகு முயற்சிக்கவும்.",
+    authErrorGeneric: "ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்."
   }
 };
 
@@ -126,6 +182,7 @@ function applyLanguage(lang) {
   if (!dict) return;
 
   document.documentElement.lang = dict.htmlLang;
+  document.documentElement.dataset.lang = lang;
 
   document.querySelectorAll("[data-i18n]").forEach(function (el) {
     const key = el.getAttribute("data-i18n");

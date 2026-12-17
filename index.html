@@ -38,25 +38,43 @@
         </div>
 
         <div class="cta-row">
-          <a href="#signin" class="btn btn-primary">
+          <a href="#signin" class="btn btn-primary" data-auth-mode="login">
             <span data-i18n="btnSignIn">Sign in</span>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </a>
-          <a href="#signin" class="btn btn-secondary">
+          <a href="#signin" class="btn btn-secondary" data-auth-mode="signup">
             <span data-i18n="btnCreate">Create workspace</span>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </a>
         </div>
 
         <div class="signin-card" id="signin">
-          <h2 data-i18n="signTitle">Sign in to Veer</h2>
-          <p class="signin-sub" data-i18n="signSub">Welcome back. Enter your details to continue.</p>
-          <form class="signin-form" onsubmit="return false;">
-            <label for="email" data-i18n="labelEmail">Email</label>
-            <input id="email" name="email" type="email" autocomplete="email" />
-            <label for="password" data-i18n="labelPassword">Password</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" />
+          <h2 id="auth-title" data-i18n="signTitle">Sign in to Veer</h2>
+          <p class="signin-sub" id="auth-sub" data-i18n="signSub">Welcome back. Enter your details to continue.</p>
+          <form class="signin-form" id="auth-form" novalidate>
+            <div class="field" id="field-name" hidden>
+              <label for="name" data-i18n="labelName">Your name</label>
+              <input id="name" name="name" type="text" autocomplete="name" />
+            </div>
+            <div class="field" id="field-workspace" hidden>
+              <label for="workspace" data-i18n="labelWorkspace">Workspace (your team or agency)</label>
+              <input id="workspace" name="workspace" type="text" autocomplete="organization" />
+            </div>
+            <div class="field">
+              <label for="email" data-i18n="labelEmail">Email</label>
+              <input id="email" name="email" type="email" autocomplete="email" required />
+            </div>
+            <div class="field">
+              <label for="password" id="password-label" data-i18n="labelPassword">Password</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" required />
+            </div>
+            <p class="form-message" id="auth-message" role="alert" hidden></p>
+            <button type="submit" class="auth-submit" id="auth-submit">
+              <span id="auth-submit-label" data-i18n="btnSignIn">Sign in</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </button>
           </form>
+          <button type="button" class="auth-switch" id="auth-switch" data-i18n="authSwitchToSignup">New to Veer? Create a workspace</button>
         </div>
       </div>
 
@@ -143,5 +161,6 @@
     </section>
   </main>
   <script src="translations.js"></script>
+  <script src="auth.js"></script>
 </body>
 </html>
