@@ -14,7 +14,7 @@ interface Starter {
 // Names, sites and public sources. Starter outlets with a source start live capture on the next
 // cron run. Nothing here is marked verified; confirm each publisher's feed and terms.
 const STARTER: Starter[] = [
-  { name: 'The Star', kind: 'online', languages: ['en'], website: 'https://www.thestar.com.my', feedUrl: 'https://www.thestar.com.my/', captureType: 'page' },
+  { name: 'The Star', kind: 'online', languages: ['en'], website: 'https://www.thestar.com.my' },
   { name: 'New Straits Times', kind: 'online', languages: ['en'], website: 'https://www.nst.com.my', feedUrl: 'https://www.nst.com.my/feed' },
   { name: 'The Edge Malaysia', kind: 'online', languages: ['en'], website: 'https://theedgemalaysia.com' },
   { name: 'Malay Mail', kind: 'online', languages: ['en'], website: 'https://www.malaymail.com', feedUrl: 'https://www.malaymail.com/feed/rss' },
@@ -28,11 +28,11 @@ const STARTER: Starter[] = [
   { name: 'Utusan Malaysia', kind: 'online', languages: ['ms'], website: 'https://www.utusan.com.my', feedUrl: 'https://www.utusan.com.my/feed/' },
   { name: 'Sinar Harian', kind: 'online', languages: ['ms'], website: 'https://www.sinarharian.com.my', feedUrl: 'https://www.sinarharian.com.my/', captureType: 'page' },
   { name: 'Kosmo!', kind: 'online', languages: ['ms'], website: 'https://www.kosmo.com.my', feedUrl: 'https://www.kosmo.com.my/feed/' },
-  { name: 'Sin Chew Daily (星洲日报)', kind: 'online', languages: ['zh'], website: 'https://www.sinchew.com.my', feedUrl: 'https://www.sinchew.com.my/', captureType: 'page' },
+  { name: 'Sin Chew Daily (星洲日报)', kind: 'online', languages: ['zh'], website: 'https://www.sinchew.com.my' },
   { name: 'China Press (中国报)', kind: 'online', languages: ['zh'], website: 'https://www.chinapress.com.my' },
   { name: 'Oriental Daily (东方日报)', kind: 'online', languages: ['zh'], website: 'https://www.orientaldaily.com.my' },
   { name: 'Nanyang Siang Pau (南洋商报)', kind: 'online', languages: ['zh'], website: 'https://www.enanyang.my' },
-  { name: 'Guang Ming Daily (光明日报)', kind: 'online', languages: ['zh'], website: 'https://guangming.com.my' },
+  { name: 'Guang Ming Daily (光明日报)', kind: 'online', languages: ['zh'], website: 'https://guangming.com.my', feedUrl: 'https://guangming.com.my/sitemap.xml', captureType: 'sitemap' },
   { name: 'Astro Awani', kind: 'broadcast', languages: ['ms', 'en'], website: 'https://www.astroawani.com' },
   { name: 'RTM', kind: 'broadcast', languages: ['ms', 'en'], website: 'https://www.rtm.gov.my', feedUrl: 'https://berita.rtm.gov.my/feed/' },
   { name: 'BFM 89.9', kind: 'broadcast', languages: ['en'], website: 'https://www.bfm.my' },
