@@ -5,7 +5,7 @@ import {
   Flame, Newspaper, Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Target, Users, type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
-import { api, fmtDay, LANG_LABEL, KIND_LABEL } from './api';
+import { api, fmtDay, LANG_LABEL, KIND_LABEL, SOURCE_TYPE_LABEL } from './api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card as UiCard } from '@/components/ui/card';
@@ -111,6 +111,7 @@ export const Badge = ({ children, tone = '' }: { children: ReactNode; tone?: str
 export const SeverityBadge = ({ s }: { s: string }) => <Badge tone={s}>{s}</Badge>;
 export const LangBadge = ({ l }: { l: string }) => <Badge>{LANG_LABEL[l] ?? l}</Badge>;
 export const KindBadge = ({ k }: { k: string }) => <Badge>{KIND_LABEL[k] ?? k}</Badge>;
+export const SourceTypeBadge = ({ t }: { t?: string | null }) => <Badge tone="info">{SOURCE_TYPE_LABEL[t ?? 'news'] ?? t ?? 'news'}</Badge>;
 
 /** Verification freshness, always shown with its date so "verified" is never an unqualified claim. */
 export function Freshness({ f, at }: { f: string; at?: string | null }) {

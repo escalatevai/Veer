@@ -19,6 +19,15 @@ export type { FeedItem } from './sources';
 
 export type OutletKind = 'online' | 'print' | 'broadcast' | 'blog' | 'social' | 'wire';
 export type Origin = 'feed' | 'manual' | 'import' | 'demo';
+// Wider bucket for where the coverage came from. kind is the channel; source_type names the source family.
+export type SourceType = 'news' | 'social' | 'chat' | 'forum' | 'darkweb';
+export const SOURCE_TYPES: SourceType[] = ['news', 'social', 'chat', 'forum', 'darkweb'];
+
+export function sourceTypeForKind(kind: OutletKind): SourceType {
+  if (kind === 'social') return 'social';
+  if (kind === 'blog') return 'forum';
+  return 'news';
+}
 
 export interface ArticleInput {
   outletId?: string | null;
@@ -31,6 +40,8 @@ export interface ArticleInput {
   publishedAt?: string | null;
   language?: Lang | null;
   languageHint?: Lang[];   // outlet's declared languages; used only when detection is inconclusive
+  sourceType?: SourceType;
+  author?: string | null;
 }
 
 export interface InsertResult {
@@ -94,16 +105,18 @@ export async function insertArticle(
   const id = uid();
   const groupId = findGroup(title, canonical, candidates) ?? id;
 
+  const sourceType = a.sourceType ?? sourceTypeForKind(a.kind);
+  const author = a.author ? stripHtml(a.author).slice(0, 150) : null;
   await db
     .prepare(
       `INSERT INTO articles (id, workspace_id, outlet_id, outlet_name, kind, origin, url, canonical_url, title, snippet,
-         language, language_confidence, published_at, fetched_at, ts, group_id, search_text)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         language, language_confidence, published_at, fetched_at, ts, group_id, search_text, source_type, author)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     )
     .bind(
       id, wsId, a.outletId ?? null, a.outletName, a.kind, a.origin, a.url ?? null, canonical, title, snippet,
       det.lang, det.confidence, publishedAt, fetchedAt, publishedAt ?? fetchedAt, groupId,
-      toSearchText(`${title} ${snippet ?? ''}`),
+      toSearchText(`${title} ${snippet ?? ''}`), sourceType, author,
     )
     .run();
   candidates.push({ groupId, tokens: titleTokens(title), canonical });

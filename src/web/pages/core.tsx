@@ -4,8 +4,8 @@ import {
   AlertTriangle, ArrowRight, BarChart3, Bell, CalendarDays, CheckCircle2, Download, FileText, Globe, Heart, Home, Info, ListChecks,
   Newspaper, Radar, Search as SearchIcon, ShieldAlert, Sparkles,
 } from 'lucide-react';
-import { api, fmtDate, qs, LANG_LABEL, KIND_LABEL } from '../api';
-import { Badge, Card, Empty, ErrorBox, Field, KindBadge, LangBadge, Loading, Notice, PageHeader, Select, SeverityBadge, useCan, useEvent, useLoad, useMe } from '../components';
+import { api, fmtDate, qs, LANG_LABEL, KIND_LABEL, SOURCE_TYPE_LABEL } from '../api';
+import { Badge, Card, Empty, ErrorBox, Field, KindBadge, LangBadge, Loading, Notice, PageHeader, Select, SeverityBadge, SourceTypeBadge, useCan, useEvent, useLoad, useMe } from '../components';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -519,30 +519,32 @@ export function Dashboard() {
 // ───────────── Search ─────────────
 const LANGS = ['ms', 'en', 'zh'];
 const KINDS = ['online', 'wire', 'print', 'broadcast', 'blog', 'social'];
+const SOURCE_TYPES = ['news', 'social', 'chat', 'forum', 'darkweb'];
 
 export function Search() {
   const canWrite = useCan('analyst');
   const [q, setQ] = useState('');
   const [langs, setLangs] = useState<string[]>([]);
   const [kinds, setKinds] = useState<string[]>([]);
+  const [sourceTypes, setSourceTypes] = useState<string[]>([]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [grouped, setGrouped] = useState(true);
   const [campaign, setCampaign] = useState('');
-  const [submitted, setSubmitted] = useState({ q: '', langs: [] as string[], kinds: [] as string[], from: '', to: '', grouped: true, campaign: '' });
+  const [submitted, setSubmitted] = useState({ q: '', langs: [] as string[], kinds: [] as string[], sourceTypes: [] as string[], from: '', to: '', grouped: true, campaign: '' });
   const [offset, setOffset] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
 
   const saved = useLoad(() => api('GET', '/saved-searches'), []);
   const camps = useLoad(() => api('GET', '/campaigns'), []);
   const res = useLoad(
-    () => api('GET', '/articles' + qs({ q: submitted.q, lang: submitted.langs, kind: submitted.kinds, from: submitted.from && `${submitted.from}T00:00:00+08:00`, to: submitted.to && `${submitted.to}T23:59:59+08:00`, grouped: submitted.grouped ? '1' : '0', campaign: submitted.campaign, limit: 25, offset })),
+    () => api('GET', '/articles' + qs({ q: submitted.q, lang: submitted.langs, kind: submitted.kinds, source_type: submitted.sourceTypes, from: submitted.from && `${submitted.from}T00:00:00+08:00`, to: submitted.to && `${submitted.to}T23:59:59+08:00`, grouped: submitted.grouped ? '1' : '0', campaign: submitted.campaign, limit: 25, offset })),
     [JSON.stringify(submitted), offset],
   );
   const toggle = (arr: string[], v: string, set: (x: string[]) => void) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const run = (e?: React.FormEvent) => { e?.preventDefault(); setOffset(0); setSubmitted({ q, langs, kinds, from, to, grouped, campaign }); };
-  const clearAll = () => { setQ(''); setLangs([]); setKinds([]); setFrom(''); setTo(''); setCampaign(''); setGrouped(true); setOffset(0); setSubmitted({ q: '', langs: [], kinds: [], from: '', to: '', grouped: true, campaign: '' }); };
-  const apply = (s: any) => { setQ(s.query); setLangs(s.filters.languages ?? []); setKinds(s.filters.kinds ?? []); setOffset(0); setSubmitted({ q: s.query, langs: s.filters.languages ?? [], kinds: s.filters.kinds ?? [], from, to, grouped, campaign }); };
+  const run = (e?: React.FormEvent) => { e?.preventDefault(); setOffset(0); setSubmitted({ q, langs, kinds, sourceTypes, from, to, grouped, campaign }); };
+  const clearAll = () => { setQ(''); setLangs([]); setKinds([]); setSourceTypes([]); setFrom(''); setTo(''); setCampaign(''); setGrouped(true); setOffset(0); setSubmitted({ q: '', langs: [], kinds: [], sourceTypes: [], from: '', to: '', grouped: true, campaign: '' }); };
+  const apply = (s: any) => { setQ(s.query); setLangs(s.filters.languages ?? []); setKinds(s.filters.kinds ?? []); setSourceTypes(s.filters.source_types ?? []); setOffset(0); setSubmitted({ q: s.query, langs: s.filters.languages ?? [], kinds: s.filters.kinds ?? [], sourceTypes: s.filters.source_types ?? [], from, to, grouped, campaign }); };
 
   const save = async () => {
     const name = window.prompt('Name this saved search'); if (!name) return;
@@ -570,6 +572,7 @@ export function Search() {
         <div className="row">
           <div><Label className="mb-s1 block text-[0.85rem] font-normal text-muted-foreground">Language</Label><div className="flex flex-wrap gap-s2">{LANGS.map((l) => <Button size="sm" variant={langs.includes(l) ? 'default' : 'outline'} className="rounded-full" type="button" key={l} aria-pressed={langs.includes(l)} onClick={() => toggle(langs, l, setLangs)}>{LANG_LABEL[l]}</Button>)}</div></div>
           <div><Label className="mb-s1 block text-[0.85rem] font-normal text-muted-foreground">Channel</Label><div className="flex flex-wrap gap-s2">{KINDS.map((k) => <Button size="sm" variant={kinds.includes(k) ? 'default' : 'outline'} className="rounded-full" type="button" key={k} aria-pressed={kinds.includes(k)} onClick={() => toggle(kinds, k, setKinds)}>{KIND_LABEL[k]}</Button>)}</div></div>
+          <div><Label className="mb-s1 block text-[0.85rem] font-normal text-muted-foreground">Source type</Label><div className="flex flex-wrap gap-s2">{SOURCE_TYPES.map((k) => <Button size="sm" variant={sourceTypes.includes(k) ? 'default' : 'outline'} className="rounded-full" type="button" key={k} aria-pressed={sourceTypes.includes(k)} onClick={() => toggle(sourceTypes, k, setSourceTypes)}>{SOURCE_TYPE_LABEL[k]}</Button>)}</div></div>
         </div>
         <div className="row">
           <Field id="from" label="From (Malaysia Time)"><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
@@ -600,7 +603,7 @@ export function Search() {
           <div className="story" key={r.id}>
             <div className="title">{r.url && !r.url.includes('demo.invalid') ? <a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a> : r.title}</div>
             <div className="row small">
-              <span>{r.outlet_name}</span><KindBadge k={r.kind} /><LangBadge l={r.language} />
+              <span>{r.outlet_name}</span><KindBadge k={r.kind} /><SourceTypeBadge t={r.source_type} />{r.author && <span>by {r.author}</span>}<LangBadge l={r.language} />
               {r.origin === 'demo' && <Badge tone="demo">Sample data</Badge>}
               {r.origin !== 'feed' && r.origin !== 'demo' && <Badge>Added manually</Badge>}
               {grouped && r.articles_n > 1 && <Badge tone="ok">{r.articles_n} copies · {r.outlets_n} outlets</Badge>}

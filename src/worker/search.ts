@@ -6,6 +6,7 @@ export interface CoverageFilter {
   entityMatchExpr?: string | null;   // pre-built FTS expression (entity aliases)
   languages?: string[];
   kinds?: string[];
+  sourceTypes?: string[];
   outletIds?: string[];
   from?: string;                     // ISO
   to?: string;                       // ISO
@@ -51,6 +52,7 @@ export async function buildFilter(db: D1Database, wsId: string, f: CoverageFilte
   };
   inList('a.language', f.languages);
   inList('a.kind', f.kinds);
+  inList('a.source_type', f.sourceTypes);
   inList('a.outlet_id', f.outletIds);
   if (f.from) {
     where.push('a.ts >= ?');
@@ -113,6 +115,7 @@ export function filterFromParams(p: URLSearchParams): CoverageFilter {
     q: p.get('q') ?? undefined,
     languages: list('lang'),
     kinds: list('kind'),
+    sourceTypes: list('source_type'),
     outletIds: list('outlet'),
     from: date('from'),
     to: date('to'),
@@ -130,6 +133,8 @@ export interface StoryRow {
   url: string | null;
   outlet_name: string;
   kind: string;
+  source_type: string;
+  author: string | null;
   language: string;
   ts: string;
   published_at: string | null;
@@ -160,7 +165,7 @@ export async function searchStories(
   if (!grouped) {
     const rows = await db
       .prepare(
-        `SELECT a.id, a.group_id, a.title, a.snippet, a.url, a.outlet_name, a.kind, a.language, a.ts, a.published_at,
+        `SELECT a.id, a.group_id, a.title, a.snippet, a.url, a.outlet_name, a.kind, a.source_type, a.author, a.language, a.ts, a.published_at,
                 a.origin, a.sentiment, a.ai_sentiment, a.ai_sentiment_conf, a.ai_title_en, 1 AS articles_n, 1 AS outlets_n, a.ts AS first_ts, a.ts AS last_ts
          FROM articles a WHERE ${b.where} ORDER BY a.ts DESC LIMIT ? OFFSET ?`,
       )
@@ -171,7 +176,7 @@ export async function searchStories(
   }
   const rows = await db
     .prepare(
-      `SELECT r.id, r.group_id, r.title, r.snippet, r.url, r.outlet_name, r.kind, r.language, r.ts, r.published_at,
+      `SELECT r.id, r.group_id, r.title, r.snippet, r.url, r.outlet_name, r.kind, r.source_type, r.author, r.language, r.ts, r.published_at,
               r.origin, r.sentiment, r.ai_sentiment, r.ai_sentiment_conf, r.ai_title_en, r.articles_n, r.first_ts, r.last_ts,
               (SELECT COUNT(DISTINCT x.outlet_name) FROM articles x
                  WHERE x.workspace_id = r.workspace_id AND x.group_id = r.group_id) AS outlets_n

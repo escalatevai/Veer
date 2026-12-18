@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { api, fmtDate, LANG_LABEL } from '../api';
-import { Badge, Card, Empty, ErrorBox, Field, Freshness, KindBadge, Loading, Notice, PageHeader, Select, useCan, useLoad } from '../components';
+import { api, fmtDate, LANG_LABEL, SOURCE_TYPE_LABEL, SOURCE_TYPES } from '../api';
+import { Badge, Card, Empty, ErrorBox, Field, Freshness, KindBadge, Loading, Notice, PageHeader, Select, SourceTypeBadge, useCan, useLoad } from '../components';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -20,7 +20,9 @@ export function Sources() {
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [clip, setClip] = useState({ outlet_name: '', kind: 'print', title: '', url: '', published_at: '', snippet: '' });
+  const [clip, setClip] = useState({ outlet_name: '', kind: 'print', source_type: 'news', title: '', url: '', published_at: '', snippet: '', author: '' });
+  const [socialUrl, setSocialUrl] = useState('');
+  const [socialBusy, setSocialBusy] = useState(false);
   const [csv, setCsv] = useState('');
 
   // One-step live source form
@@ -124,14 +126,28 @@ export function Sources() {
   };
 
   const importCsv = () => {
-    // Header: outlet,kind,title,url,date,language. Parsed client-side, validated server-side.
+    // Header: outlet,kind,title,url,date,language[,source_type,author]. Parsed client-side, validated server-side.
     const lines = csv.trim().split(/\r?\n/).filter(Boolean);
     const rows = lines.map((l) => {
       const c = parseCsvLine(l);
-      return { outlet_name: c[0], kind: c[1], title: c[2], url: c[3] || undefined, published_at: c[4] || undefined, language: c[5] || undefined };
+      return { outlet_name: c[0], kind: c[1], title: c[2], url: c[3] || undefined, published_at: c[4] || undefined, language: c[5] || undefined, source_type: c[6] || undefined, author: c[7] || undefined };
     });
     if (rows[0]?.kind === 'kind') rows.shift();
     act(() => api('POST', '/articles/import', { rows }), (r) => `Imported ${r.inserted}, skipped ${r.duplicate} duplicates, rejected ${r.rejected}${r.errors.length ? ` (first problem: row ${r.errors[0].row} ${r.errors[0].reason})` : ''}.`);
+  };
+
+  const saveSocialLink = async () => {
+    const target = socialUrl.trim();
+    if (!target) return;
+    setSocialBusy(true); setErr(null); setInfo(null);
+    try {
+      const r = await api('POST', '/articles/social-link', { url: target });
+      const p = r.preview;
+      if (r.status === 'duplicate') setInfo(`${p.platform} post was already saved. The link already exists in coverage.`);
+      else setInfo(`Saved ${p.platform} post. Title: ${p.title}. ${p.author ? `Author: ${p.author}. ` : ''}${p.published ? `Posted ${fmtDate(p.published)}. ` : ''}Text excerpt saved. Open Search and filter by source type Social.`);
+      setSocialUrl('');
+    } catch (e) { setErr((e as Error).message); }
+    finally { setSocialBusy(false); }
   };
 
   const data = status.data;
@@ -342,20 +358,46 @@ export function Sources() {
       {canEdit && (
         <>
           <Card title="Add a clipping (print, broadcast, or anything without a feed)">
-            <form className="stack" onSubmit={(e) => { e.preventDefault(); act(() => api('POST', '/articles', { ...clip, url: clip.url || undefined, published_at: clip.published_at ? new Date(clip.published_at).toISOString() : undefined, snippet: clip.snippet || undefined }), (r) => r.status === 'duplicate' ? 'Already captured.' : 'Clipping added.'); setClip({ ...clip, title: '', url: '', snippet: '' }); }}>
+            <form className="stack" onSubmit={(e) => { e.preventDefault(); act(() => api('POST', '/articles', { ...clip, url: clip.url || undefined, published_at: clip.published_at ? new Date(clip.published_at).toISOString() : undefined, snippet: clip.snippet || undefined, author: clip.author || undefined }), (r) => r.status === 'duplicate' ? 'Already captured.' : 'Clipping added.'); setClip({ ...clip, title: '', url: '', snippet: '', author: '' }); }}>
               <div className="row">
                 <Field id="co" label="Outlet name"><Input id="co" required list="outlet-names" value={clip.outlet_name} onChange={(e) => setClip({ ...clip, outlet_name: e.target.value })} /></Field>
                 <datalist id="outlet-names">{outlets.data?.outlets.map((o: any) => <option key={o.id} value={o.name} />)}</datalist>
                 <Field id="ck" label="Channel"><Select id="ck" value={clip.kind} onChange={(v) => setClip({ ...clip, kind: v })} options={['print', 'broadcast', 'online', 'blog', 'social', 'wire'].map((k) => ({ value: k, label: k }))} /></Field>
+                <Field id="cst" label="Source type"><Select id="cst" value={clip.source_type} onChange={(v) => setClip({ ...clip, source_type: v })} options={SOURCE_TYPES.map((k) => ({ value: k, label: SOURCE_TYPE_LABEL[k] }))} /></Field>
                 <Field id="cd" label="Date"><Input id="cd" type="datetime-local" value={clip.published_at} onChange={(e) => setClip({ ...clip, published_at: e.target.value })} /></Field>
               </div>
               <Field id="ct" label="Headline / segment title"><Input id="ct" required minLength={3} value={clip.title} onChange={(e) => setClip({ ...clip, title: e.target.value })} /></Field>
               <div className="row">
                 <Field id="cu" label="URL (optional)"><Input id="cu" type="url" value={clip.url} onChange={(e) => setClip({ ...clip, url: e.target.value })} /></Field>
                 <Field id="cs" label="Short excerpt (optional)"><Input id="cs" value={clip.snippet} onChange={(e) => setClip({ ...clip, snippet: e.target.value })} /></Field>
+                <Field id="ca" label="Author (optional, for social/chat)"><Input id="ca" value={clip.author} onChange={(e) => setClip({ ...clip, author: e.target.value })} /></Field>
               </div>
               <Button>Add clipping</Button>
             </form>
+          </Card>
+          <Card title="Paste a social post link" description="Saved as one Social item with its text excerpt, author and post time. We read only the public page. If the platform hides the text, paste the text as a clipping above.">
+            <form className="stack" onSubmit={(e) => { e.preventDefault(); void saveSocialLink(); }}>
+              <div className="row">
+                <Field id="sp-url" label="Social post link"><Input id="sp-url" type="url" required value={socialUrl} onChange={(e) => setSocialUrl(e.target.value)} placeholder="https://x.com/… or https://www.facebook.com/…" /></Field>
+                <Button type="submit" disabled={!socialUrl.trim() || socialBusy}>{socialBusy ? 'Reading post…' : 'Save post'}</Button>
+              </div>
+              <p className="small muted">Supported now: X (Twitter), Facebook, Instagram, TikTok, YouTube, Reddit, LinkedIn. Public Telegram (t.me) links save as Chat. Chat and dark web most often need a team account, so add those as clippings with the right source type.</p>
+            </form>
+          </Card>
+          <Card title="Failed feeds dashboard" description="Which live sources failed, and the last error for each. Use Test now to retry a source.">
+            {data && (data.summary.failing + data.summary.degraded > 0 ? (
+              <Table>
+                <TableHeader><TableRow><TableHead>Outlet</TableHead><TableHead>Health</TableHead><TableHead>Last error</TableHead>{canEdit && <TableHead />}</TableRow></TableHeader>
+                <TableBody>{data.feeds.filter((f: any) => f.health === 'failing' || f.health === 'degraded').map((f: any) => (
+                  <TableRow key={f.id}>
+                    <TableCell>{f.name}<div className="small muted break-all">{f.feed_url}</div></TableCell>
+                    <TableCell><Badge tone={healthTone(f.health)}>{healthLabel(f)}</Badge><div className="small muted">{f.feed_consecutive_failures} failed {f.feed_consecutive_failures === 1 ? 'try' : 'tries'} in a row · last attempt {fmtDate(f.feed_last_attempt_at)}</div></TableCell>
+                    <TableCell className="small">{f.feed_last_error ?? '—'}</TableCell>
+                    {canEdit && <TableCell><div className="row"><Button variant="secondary" size="sm" disabled={busy === 'test:' + f.id} onClick={() => testSource(f)}>{busy === 'test:' + f.id ? 'Testing…' : 'Test now'}</Button><Button variant="secondary" size="sm" onClick={() => act(() => api('PATCH', `/outlets/${f.id}`, { feed_enabled: false }), () => `${f.name} capture paused.`)}>Pause</Button></div></TableCell>}
+                  </TableRow>
+                ))}</TableBody>
+              </Table>
+            ) : <Empty>No failing or degraded feeds right now. All enabled sources last read OK, or there are no enabled sources yet.</Empty>)}
           </Card>
           <Card title="Import clippings from CSV">
             <p className="small muted">One per line: <code>outlet,channel,title,url,date,language</code> (url, date, language optional; language is ms/en/zh/ta). Up to 500 rows. Titles containing commas must be quoted.</p>

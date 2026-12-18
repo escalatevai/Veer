@@ -30,3 +30,5 @@ export const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString('e
 export const fmtDay = (s?: string | null) => (s ? new Date(s).toLocaleDateString('en-MY', { dateStyle: 'medium' }) : '—');
 export const LANG_LABEL: Record<string, string> = { ms: 'Bahasa Malaysia', en: 'English', zh: '中文', ta: 'தமிழ்', mixed: 'Mixed', unknown: 'Unknown' };
 export const KIND_LABEL: Record<string, string> = { online: 'Online', print: 'Print', broadcast: 'Broadcast', blog: 'Blog', social: 'Social', wire: 'Wire' };
+export const SOURCE_TYPE_LABEL: Record<string, string> = { news: 'News', social: 'Social', chat: 'Chat', forum: 'Forum', darkweb: 'Dark web' };
+export const SOURCE_TYPES = ['news', 'social', 'chat', 'forum', 'darkweb'] as const;

@@ -9,6 +9,7 @@ import { filterFromParams, searchStories, buildFilter } from '../search';
 import { insertArticle, loadCandidates, runIngest } from '../ingest';
 import { isSafeFeedUrl } from '../net';
 import { sourceHealth } from '../sources';
+import { fetchSocialPreview, detectSocialPlatform, detectChatPlatform } from '../social';
 import { freshness } from '../../shared/stats';
 import type { Lang } from '../../shared/text';
 import { makePublish } from '../realtime';
@@ -19,6 +20,7 @@ coverage.use('*', requireAuth);
 
 const actor = (c: { get: (k: 'user') => { id: string; name: string } }) => ({ id: c.get('user').id, name: c.get('user').name });
 const KIND = z.enum(['online', 'print', 'broadcast', 'blog', 'social', 'wire']);
+const SOURCE_TYPE = z.enum(['news', 'social', 'chat', 'forum', 'darkweb']);
 const LANG = z.enum(['ms', 'en', 'zh', 'ta']);
 
 // ───────────── Search ─────────────
@@ -34,12 +36,12 @@ coverage.get('/articles/export.csv', async (c) => {
   const b = await buildFilter(c.env.DB, c.get('wsId'), f);
   if (b.empty) return csvResponse(c, 'coverage.csv', toCsv(['no results'], []));
   const { results } = await c.env.DB.prepare(
-    `SELECT a.ts, a.outlet_name, a.kind, a.language, a.title, a.url, a.sentiment, a.origin, a.group_id
+    `SELECT a.ts, a.outlet_name, a.kind, a.source_type, a.author, a.language, a.title, a.url, a.sentiment, a.origin, a.group_id
      FROM articles a WHERE ${b.where} ORDER BY a.ts DESC LIMIT 5000`,
   ).bind(...b.params).all<Record<string, unknown>>();
   return csvResponse(c, 'coverage.csv', toCsv(
-    ['date_utc', 'outlet', 'type', 'language', 'headline', 'url', 'analyst_sentiment', 'origin', 'story_group'],
-    results.map((r) => [r.ts, r.outlet_name, r.kind, r.language, r.title, r.url, r.sentiment, r.origin, r.group_id]),
+    ['date_utc', 'outlet', 'type', 'source_type', 'author', 'language', 'headline', 'url', 'analyst_sentiment', 'origin', 'story_group'],
+    results.map((r) => [r.ts, r.outlet_name, r.kind, r.source_type, r.author, r.language, r.title, r.url, r.sentiment, r.origin, r.group_id]),
   ));
 });
 
@@ -47,7 +49,7 @@ coverage.get('/articles/:id', async (c) => {
   const a = await c.env.DB.prepare('SELECT * FROM articles WHERE id = ? AND workspace_id = ?').bind(c.req.param('id'), c.get('wsId')).first<Record<string, unknown>>();
   if (!a) notFound();
   const { results: group } = await c.env.DB.prepare(
-    `SELECT id, outlet_name, kind, language, title, url, ts FROM articles WHERE workspace_id = ? AND group_id = ? ORDER BY ts`,
+    `SELECT id, outlet_name, kind, source_type, author, language, title, url, ts FROM articles WHERE workspace_id = ? AND group_id = ? ORDER BY ts`,
   ).bind(c.get('wsId'), a.group_id).all();
   const { results: notes } = await c.env.DB.prepare(
     `SELECT n.id, n.body, n.created_at, u.name AS author FROM notes n JOIN users u ON u.id = n.author_id
@@ -66,6 +68,8 @@ const clip = z.object({
   url: z.string().url().max(1000).optional(),
   published_at: z.string().optional(),
   language: LANG.optional(),
+  source_type: SOURCE_TYPE.optional(),
+  author: z.string().trim().max(150).optional(),
 });
 
 async function resolveOutlet(db: D1Database, wsId: string, name: string): Promise<{ id: string | null; langs: Lang[] }> {
@@ -80,9 +84,10 @@ coverage.post('/articles', requireRole('analyst'), async (c) => {
   const r = await insertArticle(c.env.DB, wsId, {
     outletId: o.id, outletName: b.outlet_name, kind: b.kind, origin: 'manual', url: b.url, title: b.title,
     snippet: b.snippet, publishedAt: b.published_at, language: b.language, languageHint: o.langs,
+    sourceType: b.source_type, author: b.author ?? null,
   }, await loadCandidates(c.env.DB, wsId));
   if (r.status === 'rejected') throw new HTTPException(400, { message: r.reason ?? 'rejected' });
-  if (r.status === 'inserted') await audit(c.env.DB, wsId, actor(c), 'article.added_manual', 'article', r.id!, { outlet: b.outlet_name });
+  if (r.status === 'inserted') await audit(c.env.DB, wsId, actor(c), 'article.added_manual', 'article', r.id!, { outlet: b.outlet_name, source_type: b.source_type ?? null, author: b.author ?? null });
   return c.json(r, r.status === 'inserted' ? 201 : 200);
 });
 
@@ -100,12 +105,36 @@ coverage.post('/articles/import', requireRole('analyst'), async (c) => {
     const r = await insertArticle(c.env.DB, wsId, {
       outletId: o.id, outletName: row.outlet_name, kind: row.kind, origin: 'import', url: row.url, title: row.title,
       snippet: row.snippet, publishedAt: row.published_at, language: row.language, languageHint: o.langs,
+      sourceType: row.source_type, author: row.author ?? null,
     }, cands);
     tally[r.status]++;
     if (r.status === 'rejected') errors.push({ row: i + 1, reason: r.reason ?? 'rejected' });
   }
   await audit(c.env.DB, wsId, actor(c), 'article.imported', null, null, { ...tally, rows: b.rows.length });
   return c.json({ ...tally, errors });
+});
+
+// Paste a social (or public chat) post link. We read only its public page.
+// The row is saved as one article with source_type social/chat, author and post time.
+coverage.post('/articles/social-link', requireRole('analyst'), async (c) => {
+  const b = await body(c, z.object({ url: z.string().trim().min(8).max(1000) }));
+  const url = b.url;
+  const social = detectSocialPlatform(url);
+  const chat = social ? null : detectChatPlatform(url);
+  if (!social && !chat) throw new HTTPException(400, { message: 'That link is not a social post link. Supported now: X, Facebook, Instagram, TikTok, YouTube, Reddit, LinkedIn. For chat and dark web, add a clipping with the right source type.' });
+  if (!isSafeFeedUrl(url)) throw new HTTPException(400, { message: 'Only public https links are allowed' });
+  let preview;
+  try { preview = await fetchSocialPreview(url); } catch (e) { throw new HTTPException(422, { message: String((e as Error).message).slice(0, 400) }); }
+  const wsId = c.get('wsId');
+  const o = await resolveOutlet(c.env.DB, wsId, preview.platform.label);
+  const r = await insertArticle(c.env.DB, wsId, {
+    outletId: o.id, outletName: preview.platform.label, kind: 'social', origin: 'manual', url,
+    title: preview.title, snippet: preview.snippet, publishedAt: preview.published,
+    languageHint: o.langs, sourceType: chat ? 'chat' : 'social', author: preview.author,
+  }, await loadCandidates(c.env.DB, wsId));
+  if (r.status === 'rejected') throw new HTTPException(400, { message: r.reason ?? 'rejected' });
+  if (r.status === 'inserted') await audit(c.env.DB, wsId, actor(c), 'article.social_added', 'article', r.id!, { platform: preview.platform.label, url, author: preview.author, source_type: chat ? 'chat' : 'social' });
+  return c.json({ ...r, preview: { title: preview.title, snippet: preview.snippet, author: preview.author, published: preview.published, platform: preview.platform.label } }, r.status === 'inserted' ? 201 : 200);
 });
 
 coverage.patch('/articles/:id/sentiment', requireRole('analyst'), async (c) => {
