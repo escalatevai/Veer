@@ -9,7 +9,7 @@ export const safetyHook = (env: Env) => async (wsId: string) => {
   const notify: NotifyAlert = async (ws, alert) => { await notifyAlert(env, env.DB, ws, alert); };
   return scanChildSafety(env.DB, env.AI, aiConfig(env), wsId, { limit: 40, publish: makePublish(env), notify }).catch((e) => {
     console.warn('safety scan failed', String((e as Error).message));
-    return { scanned: 0, flagged: 0, alerts: 0, ai_used: false, errors: [String((e as Error).message)] };
+    return { scanned: 0, flagged: 0, alerts: 0, ai_used: false, deferred: 0, gave_up: 0, errors: [String((e as Error).message)] };
   });
 };
 

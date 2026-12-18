@@ -112,3 +112,64 @@ test('scanChildSafety flags keyword and AI hits, clears excerpts, hides items an
   const { results: after } = await db.prepare('SELECT id FROM alerts WHERE workspace_id = ?').bind(ws).all();
   assert.equal(after.length, 2);
 });
+
+test('scanChildSafety keeps items unreviewed on AI failure, retries up to the cap, and audits the failure', async () => {
+  const db = makeDb();
+  const ws = uid();
+  await db.prepare('INSERT INTO workspaces (id,name,created_at) VALUES (?,?,?)').bind(ws, 'Acme', new Date().toISOString()).run();
+  const c = await loadCandidates(db, ws);
+  const kw = await insertArticle(db, ws, {
+    outletName: 'The Star', kind: 'online', origin: 'manual', url: 'https://example.my/kw2',
+    title: 'Man charged over child pornography images', snippet: 'Police say the images were sold.',
+  }, c);
+  const plain = await insertArticle(db, ws, {
+    outletName: 'The Star', kind: 'online', origin: 'manual', url: 'https://example.my/plain',
+    title: 'State opens new child health clinic',
+  }, c);
+  const capped = await insertArticle(db, ws, {
+    outletName: 'The Star', kind: 'online', origin: 'manual', url: 'https://example.my/capped',
+    title: 'New rules on child online safety take effect',
+  }, c);
+  // This item already failed the AI check twice.
+  await db.prepare('UPDATE articles SET safety_attempts = 2 WHERE id = ?').bind(capped.id).run();
+
+  const cfg = aiConfig({});
+  cfg.chat = async () => { throw new Error('model overloaded'); };
+  const r = await scanChildSafety(db, undefined, cfg, ws);
+  assert.equal(r.scanned, 3);
+  assert.equal(r.ai_used, false);
+  assert.equal(r.flagged, 1, 'the keyword hit is still flagged without AI');
+  assert.equal(r.alerts, 1);
+  assert.equal(r.deferred, 1);
+  assert.equal(r.gave_up, 1);
+  assert.match(r.errors[0], /model overloaded/);
+
+  const kwRow = await db.prepare('SELECT safety_flag, safety_reviewed_at FROM articles WHERE id = ?').bind(kw.id).first<any>();
+  assert.equal(kwRow.safety_flag, 'csae');
+  assert.ok(kwRow.safety_reviewed_at);
+  const plainRow = await db.prepare('SELECT safety_attempts, safety_reviewed_at, safety_flag FROM articles WHERE id = ?').bind(plain.id).first<any>();
+  assert.equal(plainRow.safety_attempts, 1);
+  assert.equal(plainRow.safety_reviewed_at, null);
+  assert.equal(plainRow.safety_flag, null);
+  const cappedRow = await db.prepare('SELECT safety_attempts, safety_reviewed_at, safety_flag_reason FROM articles WHERE id = ?').bind(capped.id).first<any>();
+  assert.equal(cappedRow.safety_attempts, 3);
+  assert.ok(cappedRow.safety_reviewed_at);
+  assert.match(cappedRow.safety_flag_reason, /ai_unavailable_after_3_attempts/);
+
+  const { results: auditRows } = await db.prepare("SELECT action, detail FROM audit_log WHERE workspace_id = ? AND action = 'safety.ai_failed'").bind(ws).all<any>();
+  assert.equal(auditRows.length, 1);
+  assert.equal(JSON.parse(auditRows[0].detail).deferred, 1);
+  assert.equal(JSON.parse(auditRows[0].detail).gave_up, 1);
+
+  // Next run with a working classifier retries the deferred item only.
+  cfg.chat = async (_f, _s, user) => {
+    const items = JSON.parse(user) as { id: string; text: string }[];
+    return JSON.stringify(items.map((i) => ({ id: i.id, category: 'none', risk: 'none', confidence: 0.9, reason: 'No child exploitation.' })));
+  };
+  const r2 = await scanChildSafety(db, undefined, cfg, ws);
+  assert.equal(r2.scanned, 1);
+  assert.equal(r2.ai_used, true);
+  assert.equal(r2.deferred, 0);
+  const plainAfter = await db.prepare('SELECT safety_reviewed_at FROM articles WHERE id = ?').bind(plain.id).first<any>();
+  assert.ok(plainAfter.safety_reviewed_at);
+});

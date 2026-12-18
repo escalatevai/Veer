@@ -57,8 +57,15 @@ export interface SafetyScanResult {
   flagged: number;
   alerts: number;
   ai_used: boolean;
+  /** Items left unreviewed because the AI classifier failed; they are retried on the next run. */
+  deferred: number;
+  /** Items marked reviewed without AI after reaching the attempt cap. */
+  gave_up: number;
   errors: string[];
 }
+
+/** How many times an item may fail the AI check before it is marked reviewed without AI. */
+export const SAFETY_AI_MAX_ATTEMPTS = 3;
 
 interface ScanRow {
   id: string;
@@ -69,6 +76,7 @@ interface ScanRow {
   snippet: string | null;
   language: string;
   source_type: string;
+  safety_attempts: number;
 }
 
 const AI_FLAG_CATEGORIES = new Set(['csam', 'csae', 'child_exploitation']);
@@ -81,12 +89,12 @@ export async function scanChildSafety(
   wsId: string,
   opts: { limit?: number; windowHours?: number; publish?: Publish; notify?: NotifyAlert } = {},
 ): Promise<SafetyScanResult> {
-  const res: SafetyScanResult = { scanned: 0, flagged: 0, alerts: 0, ai_used: false, errors: [] };
+  const res: SafetyScanResult = { scanned: 0, flagged: 0, alerts: 0, ai_used: false, deferred: 0, gave_up: 0, errors: [] };
   const limit = Math.min(Math.max(opts.limit ?? 40, 1), 100);
   const since = new Date(Date.now() - (opts.windowHours ?? 48) * 3600_000).toISOString();
   const { results: rows } = await db
     .prepare(
-      `SELECT id, group_id, outlet_name, url, title, snippet, language, source_type FROM articles
+      `SELECT id, group_id, outlet_name, url, title, snippet, language, source_type, safety_attempts FROM articles
        WHERE workspace_id = ? AND safety_reviewed_at IS NULL AND fetched_at >= ?
        ORDER BY ts DESC LIMIT ?`,
     )
@@ -101,6 +109,7 @@ export async function scanChildSafety(
   // AI check sees the same short text. It runs even when the workspace has AI features off,
   // because child safety is a required check, not an optional feature. Failures fall back to keywords.
   let aiLabels: Map<string, SafetyLabel> | null = null;
+  let aiError: string | null = null;
   if (ai || cfg.chat) {
     const items = rows.map((r) => ({ id: r.id, text: `${r.title}. ${r.snippet ?? ''}` }));
     try {
@@ -108,11 +117,15 @@ export async function scanChildSafety(
       res.ai_used = true;
       await logUsage(db, wsId, null, 'safety', modelFor(cfg, 'classify'), items.length, true).catch(() => undefined);
     } catch (e) {
-      const msg = String((e as Error).message ?? e).slice(0, 200);
-      res.errors.push(`ai: ${msg}`);
-      await logUsage(db, wsId, null, 'safety', modelFor(cfg, 'classify'), items.length, false, msg).catch(() => undefined);
+      aiError = String((e as Error).message ?? e).slice(0, 200);
+      res.errors.push(`ai: ${aiError}`);
+      await logUsage(db, wsId, null, 'safety', modelFor(cfg, 'classify'), items.length, false, aiError).catch(() => undefined);
     }
+  } else {
+    aiError = 'AI classifier not available';
+    res.errors.push('ai: not available');
   }
+  const aiFailed = aiLabels === null;
 
   const now = nowIso();
   const stmts: D1PreparedStatement[] = [];
@@ -124,7 +137,22 @@ export async function scanChildSafety(
     const aiFlag = !!aiLabel && AI_FLAG_CATEGORIES.has(aiLabel.category) && aiLabel.risk === 'high';
     const flagged = kw.flagged || aiFlag;
     if (!flagged) {
-      stmts.push(db.prepare('UPDATE articles SET safety_reviewed_at = ? WHERE id = ? AND workspace_id = ?').bind(now, row.id, wsId));
+      if (aiFailed) {
+        // No AI verdict yet: keep the item unreviewed for a retry, up to a small attempt cap.
+        const attempts = (row.safety_attempts ?? 0) + 1;
+        if (attempts >= SAFETY_AI_MAX_ATTEMPTS) {
+          res.gave_up++;
+          stmts.push(
+            db.prepare('UPDATE articles SET safety_attempts = ?, safety_reviewed_at = ?, safety_flag_reason = ? WHERE id = ? AND workspace_id = ?')
+              .bind(attempts, now, `ai_unavailable_after_${attempts}_attempts`, row.id, wsId),
+          );
+        } else {
+          res.deferred++;
+          stmts.push(db.prepare('UPDATE articles SET safety_attempts = ? WHERE id = ? AND workspace_id = ?').bind(attempts, row.id, wsId));
+        }
+      } else {
+        stmts.push(db.prepare('UPDATE articles SET safety_reviewed_at = ? WHERE id = ? AND workspace_id = ?').bind(now, row.id, wsId));
+      }
       continue;
     }
     const category: SafetyCategory = kw.flagged
@@ -143,6 +171,11 @@ export async function scanChildSafety(
   }
   if (stmts.length) await db.batch(stmts);
   res.flagged = flaggedRows.length;
+  if (aiFailed) {
+    await audit(db, wsId, SYSTEM, 'safety.ai_failed', null, null, {
+      error: aiError, scanned: rows.length, deferred: res.deferred, gave_up: res.gave_up, max_attempts: SAFETY_AI_MAX_ATTEMPTS,
+    }).catch(() => undefined);
+  }
 
   for (const f of flaggedRows) {
     const id = uid();
