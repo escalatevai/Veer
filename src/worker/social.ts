@@ -32,7 +32,9 @@ const CHAT_HOSTS: { match: (h: string) => boolean; id: string; label: string }[]
 ];
 
 /** Default Tor-to-HTTP gateway domain. It maps <key>.onion to <key>.<gateway>. */
-export const ONION_GATEWAY_DEFAULT = 'onion.ws';
+export const ONION_GATEWAY_DEFAULT = 'tor2web.to';
+/** tor2web.to shows a notice page until this cookie is set. */
+export const ONION_GATEWAY_COOKIE = 'pst=1';
 
 const ONION_HOST_RE = /^(?:[a-z2-7]{16}|[a-z2-7]{56})\.onion$/;
 
@@ -146,7 +148,7 @@ export async function fetchSocialPreview(url: string, fetcher: (url: string) => 
 export async function fetchOnionPreview(
   url: string,
   gateway: string = ONION_GATEWAY_DEFAULT,
-  fetcher: (url: string) => Promise<string> = (u) => fetchText(u, { timeoutMs: 12000, accept: 'text/html, application/xhtml+xml;q=0.9, */*;q=0.5' }),
+  fetcher: (url: string) => Promise<string> = (u) => fetchText(u, { timeoutMs: 12000, accept: 'text/html, application/xhtml+xml;q=0.9, */*;q=0.5', headers: { cookie: ONION_GATEWAY_COOKIE } }),
 ): Promise<SocialPreview> {
   const platform = detectOnionSite(url);
   if (!platform) throw new Error('This link is not an onion site link');

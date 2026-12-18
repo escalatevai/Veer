@@ -35,12 +35,13 @@ const arr = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.is
 
 const MAX_BODY_CHARS = 2_000_000;
 
-export async function fetchText(url: string, opts: { timeoutMs?: number; accept?: string } = {}): Promise<string> {
+export async function fetchText(url: string, opts: { timeoutMs?: number; accept?: string; headers?: Record<string, string> } = {}): Promise<string> {
   if (!isSafeFeedUrl(url)) throw new Error('unsafe or non-https url');
   const res = await fetch(url, {
     headers: {
       'user-agent': 'VeerBot/0.1 (media monitoring; feed and sitemap reader)',
       accept: opts.accept ?? 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, text/html;q=0.7, */*;q=0.5',
+      ...opts.headers,
     },
     signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
     redirect: 'follow',

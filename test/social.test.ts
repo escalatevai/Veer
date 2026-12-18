@@ -87,7 +87,7 @@ test('detectOnionSite accepts valid v3 onion links over http or https and reject
 
 test('toOnionGatewayUrl routes an onion link through the gateway domain', () => {
   const key = 'b'.repeat(56);
-  assert.equal(toOnionGatewayUrl(`http://${key}.onion/posts/1?x=2`), `https://${key}.onion.ws/posts/1?x=2`);
+  assert.equal(toOnionGatewayUrl(`http://${key}.onion/posts/1?x=2`), `https://${key}.tor2web.to/posts/1?x=2`);
   assert.equal(toOnionGatewayUrl(`https://${key}.onion/`, 'https://example.org/'), `https://${key}.example.org/`);
   assert.throws(() => toOnionGatewayUrl('https://example.com/a', 'onion.ws'), /not an onion site link/);
   assert.throws(() => toOnionGatewayUrl(`http://${key}.onion/`, 'bad gateway'), /not a valid gateway domain/);

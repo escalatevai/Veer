@@ -28,7 +28,7 @@ export interface Env {
   TELEGRAM_WEBHOOK_SECRET?: string;
   /** Malaysia Time hour (0-23) for the daily briefing email. Default 8. */
   BRIEFING_HOUR_MYT?: string;
-  /** Tor-to-HTTP gateway domain for reading .onion links (tor2web style). Default onion.ws. */
+  /** Tor-to-HTTP gateway domain for reading .onion links (tor2web style). Default tor2web.to. */
   ONION_GATEWAY?: string;
 }
 
