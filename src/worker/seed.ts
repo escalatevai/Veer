@@ -33,7 +33,7 @@ const STARTER: Starter[] = [
   { name: 'Oriental Daily (东方日报)', kind: 'online', languages: ['zh'], website: 'https://www.orientaldaily.com.my' },
   { name: 'Nanyang Siang Pau (南洋商报)', kind: 'online', languages: ['zh'], website: 'https://www.enanyang.my' },
   { name: 'Guang Ming Daily (光明日报)', kind: 'online', languages: ['zh'], website: 'https://guangming.com.my', feedUrl: 'https://guangming.com.my/sitemap.xml', captureType: 'sitemap' },
-  { name: 'Astro Awani', kind: 'broadcast', languages: ['ms', 'en'], website: 'https://www.astroawani.com' },
+  { name: 'Astro Awani', kind: 'broadcast', languages: ['ms', 'en'], website: 'https://www.astroawani.com', feedUrl: 'https://www.astroawani.com/rss/latest/public' },
   { name: 'RTM', kind: 'broadcast', languages: ['ms', 'en'], website: 'https://www.rtm.gov.my', feedUrl: 'https://berita.rtm.gov.my/feed/' },
   { name: 'BFM 89.9', kind: 'broadcast', languages: ['en'], website: 'https://www.bfm.my' },
   { name: 'Tamil Nesan', kind: 'print', languages: ['ta'], website: '' },
