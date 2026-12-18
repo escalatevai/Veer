@@ -6,7 +6,6 @@ import { searchStories } from '../src/worker/search.ts';
 import { computeCoverage } from '../src/worker/analytics.ts';
 import { evaluateAlerts } from '../src/worker/alerts.ts';
 import { audit, SYSTEM, uid } from '../src/worker/db.ts';
-import { loadDemoData } from '../src/worker/seed.ts';
 
 async function setup() {
   const db = makeDb();
@@ -154,9 +153,13 @@ test('feed runner records failures per outlet and still ingests healthy feeds', 
   assert.equal(bad!.feed_consecutive_failures, 1);
 });
 
-test('demo data: every sample headline gets the right language label and wire copies group', async () => {
+test('headline language labels and wire copies group across outlets', async () => {
   const { db, ws } = await setup();
-  await loadDemoData(db, ws);
+  await add(db, ws, 'Seri Maju mohon maaf gangguan rangkaian, janji pampasan', 'Berita Harian', { url: 'https://example.my/bm1', languageHint: ['ms'] });
+  await add(db, ws, 'Pelanggan Seri Maju lapor gangguan rangkaian di Lembah Klang', 'Malay Mail', { url: 'https://example.my/bm2', languageHint: ['ms'] });
+  await add(db, ws, 'Seri Maju就网络中断道歉并承诺赔偿', 'Sin Chew', { url: 'https://example.my/zh1' });
+  await add(db, ws, 'Seri Maju apologises for outage, promises compensation', 'The Star', { url: 'https://example.my/en1' });
+  await add(db, ws, 'Seri Maju apologises for outage, promises compensation', 'The Vibes', { url: 'https://example.my/en2' });
   const { results } = await db.prepare(`SELECT title, language FROM articles WHERE workspace_id = ?`).bind(ws).all<{ title: string; language: string }>();
   const lang = (t: string) => results.find((r) => r.title.startsWith(t))!.language;
   assert.equal(lang('Seri Maju mohon maaf'), 'ms');

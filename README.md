@@ -10,7 +10,7 @@ A Cloudflare-native platform for Malaysian PR teams: find relevant coverage quic
 
 | Area | What it does |
 |---|---|
-| **Monitoring** | Cron (every 15 min) polls RSS/Atom feeds you enable per outlet. Print, broadcast, blogs and social enter as manual clippings or CSV import. Every article records its `origin` (feed / manual / import / demo). |
+| **Monitoring** | Cron (every 5 min) polls the RSS/Atom feeds, sitemaps and public listing pages enabled per outlet. Starter outlets with a working public source capture live coverage from the start. Print, broadcast, blogs and social enter as manual clippings or CSV import. Every article records its `origin` (feed / manual / import). |
 | **Multilingual search** | One query syntax for all languages: `petronas OR 国油 -boikot`, `"harga minyak"`. Chinese is indexed per character (no segmenter needed); Traditional and Simplified match for common characters; BM/EN terms get prefix matching. Language is detected per article (heuristic, with confidence stored). |
 | **Duplicate grouping** | Same-language republished stories (e.g. wire copy) collapse into one *story* with "N copies · M outlets". Reports count **stories** as well as articles, so syndication doesn't inflate numbers. |
 | **Saved searches, entities** | Entities (brand, competitor, spokesperson, topic) carry aliases across languages and exclusion terms for look-alikes. |
@@ -27,7 +27,7 @@ A Cloudflare-native platform for Malaysian PR teams: find relevant coverage quic
 
 ## Honest limits (read before relying on it)
 
-- **Coverage is only what is captured.** Automatic capture needs a feed per outlet; the starter outlet list ships with **no feeds** and nothing marked verified. Confirm each publisher's feed and terms before enabling. Many outlets paywall, lack feeds, or restrict scraping; this app does not scrape.
+- **Coverage is only what is captured.** Automatic capture needs a public source per outlet; the starter outlet list has feeds or listing pages where they were found, and nothing marked verified. Confirm each publisher's feed and terms before relying on them. Many outlets paywall, lack feeds, or restrict scraping; this app does not scrape.
 - **We store headline + a ≤500-char excerpt and link out.** We do not republish article text.
 - **Cross-language duplicates are not merged.** A story in BM and its Chinese version count as two stories.
 - **Language detection is heuristic** (script + stop-word scoring; outlet language used only as a weak prior). It is imperfect on short, code-switched (rojak) headlines. Confidence is stored; treat labels as a filter aid, not ground truth.
@@ -66,7 +66,7 @@ npm run db:migrate:local     # apply D1 schema to local SQLite
 npm run dev                  # SPA + Worker on http://127.0.0.1:8787
 ```
 
-**Cloudflare resources.** You need a Cloudflare account and a Workers project. In `wrangler.jsonc`, set your own `database_id` from `npx wrangler d1 create veer`, then run `npm run db:migrate:remote` and `npm run deploy`. The Durable Object `WorkspaceHub` is declared there and runs on the free plan. The cron trigger runs every 15 minutes. The `AI` binding is optional; leave it out for an offline local run, or use `npm run dev:ai` with `CLOUDFLARE_API_TOKEN` for Workers AI.
+**Cloudflare resources.** You need a Cloudflare account and a Workers project. In `wrangler.jsonc`, set your own `database_id` from `npx wrangler d1 create veer`, then run `npm run db:migrate:remote` and `npm run deploy`. The Durable Object `WorkspaceHub` is declared there and runs on the free plan. The cron trigger runs every 5 minutes. The `AI` binding is optional; leave it out for an offline local run, or use `npm run dev:ai` with `CLOUDFLARE_API_TOKEN` for Workers AI.
 
 **First account.** The first account created bootstraps the install and its workspace. After that, sign-up is closed while `ALLOW_SIGNUP` is `"false"` (production in `wrangler.jsonc` sets it to "true"; local dev config may differ). Set `ALLOW_SIGNUP` to `"true"` to allow more sign-ups. Owners can also add team members in **Setup**.
 
@@ -82,7 +82,7 @@ npm run smoke                # end-to-end API checks against a running `npm run 
 npm run typecheck
 ```
 
-The first account created bootstraps the install (and its workspace). Further sign-up is closed unless `ALLOW_SIGNUP="true"`; owners add team members in **Setup**. In **Setup** an owner can load clearly labelled *sample data* (fictional outlets) to explore.
+The first account created bootstraps the install (and its workspace). Further sign-up is closed unless `ALLOW_SIGNUP="true"`; owners add team members in **Setup**. Every new workspace gets the starter outlets, and those with a public source start live capture at once.
 
 ## Deploy
 
@@ -92,7 +92,7 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-The cron trigger (`*/15 * * * *`) is declared in `wrangler.jsonc`; each run captures feeds, evaluates alerts, runs AI enrichment (if enabled) and purges expired data. The Durable Object class `WorkspaceHub` and the `AI` binding are declared there too. Passwords use PBKDF2-SHA256 (100k iterations, the Workers WebCrypto maximum); sessions are random tokens stored hashed in D1 with `HttpOnly`, `SameSite=Lax` cookies plus an Origin check on writes. Login attempts are rate-limited per email+IP.
+The cron trigger (`*/5 * * * *`) is declared in `wrangler.jsonc`; each run captures feeds, evaluates alerts, runs AI enrichment (if enabled) and purges expired data. The Durable Object class `WorkspaceHub` and the `AI` binding are declared there too. Passwords use PBKDF2-SHA256 (100k iterations, the Workers WebCrypto maximum); sessions are random tokens stored hashed in D1 with `HttpOnly`, `SameSite=Lax` cookies plus an Origin check on writes. Login attempts are rate-limited per email+IP.
 
 ## Layout
 

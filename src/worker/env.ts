@@ -3,8 +3,6 @@ export interface Env {
   ASSETS: Fetcher;
   /** Optional: set to "true" in wrangler vars to allow open sign-up of new workspaces. */
   ALLOW_SIGNUP?: string;
-  /** Open access mode: anyone can enter the demo workspace without signing in. Set "false" to require auth. */
-  OPEN_ACCESS?: string;
   /** Realtime fan-out: one Durable Object per workspace. */
   HUB: DurableObjectNamespace;
   /** Workers AI. Optional so the app still runs where the binding is unavailable. */

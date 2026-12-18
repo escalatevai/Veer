@@ -172,9 +172,6 @@ export function Setup() {
           <h3>Data retention</h3>
           <p className="small muted">Deletes captured articles older than the chosen age (nightly cron). Frozen report snapshots are kept. Currently: {me.workspace.retention_days ? `${me.workspace.retention_days} days` : 'keep forever'}.</p>
           <div className="row"><Select aria-label="Retention" className="w-auto" value={me.workspace.retention_days != null ? String(me.workspace.retention_days) : ''} onChange={(v) => act(() => api('PATCH', '/workspace/settings', { retention_days: v ? +v : null }))} options={[{ value: '', label: 'Keep forever' }, { value: '90', label: '90 days' }, { value: '365', label: '1 year' }, { value: '730', label: '2 years' }, { value: '1825', label: '5 years' }]} /></div>
-          <h3>Sample data</h3>
-          <p className="small muted">Loads clearly labelled synthetic coverage from fictional outlets, for trying the product out. It is flagged in search and in any report that includes it.</p>
-          <div className="row"><Button variant="secondary" onClick={() => act(() => api('POST', '/demo/load'))}>Load sample data</Button><Button variant="destructive" onClick={() => act(() => api('DELETE', '/demo'))}>Remove sample data</Button></div>
         </Card>
       )}
 

@@ -3,7 +3,6 @@ import { HTTPException } from 'hono/http-exception';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { type AppEnv, type Role, ROLE_RANK } from './env';
 import { nowIso, randomToken, sha256Hex } from './db';
-import { ensureOpenWorkspace, OPEN_USER, OPEN_WS } from './seed';
 
 const COOKIE = 'veer_session';
 const SESSION_DAYS = 14;
@@ -63,12 +62,8 @@ export async function destroySession(c: Context<AppEnv>): Promise<void> {
   deleteCookie(c, COOKIE, { path: '/' });
 }
 
-/** Open access is on unless OPEN_ACCESS is explicitly "false". Security checks return later. */
-export const openAccess = (env: { OPEN_ACCESS?: string }) => env.OPEN_ACCESS !== 'false';
-
 /** Reject cross-site state changes: Origin (when sent) must match Host. SameSite=Lax is the second layer. */
 export const csrfGuard: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (openAccess(c.env)) { await next(); return; }
   const m = c.req.method;
   if (m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS') {
     const origin = c.req.header('origin');
@@ -125,26 +120,16 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
           `SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`,
         ).bind(await sha256Hex(token), nowIso()).first<{ id: string; email: string; name: string }>()
       : null;
-    if (!row && openAccess(c.env)) {
-      // No sign-in in open access mode: enter the shared demo workspace as its owner.
-      await ensureOpenWorkspace(c.env.DB);
-      c.set('user', OPEN_USER);
-      c.set('wsId', OPEN_WS);
-      c.set('role', 'owner');
-      principal = 'open';
-    } else if (!row) {
-      throw new HTTPException(401, { message: token ? 'Session expired' : 'Not signed in' });
-    } else {
-      const wanted = c.req.header('x-workspace-id');
-      const m = wanted
-        ? await c.env.DB.prepare('SELECT workspace_id, role FROM memberships WHERE user_id = ? AND workspace_id = ?').bind(row.id, wanted).first<{ workspace_id: string; role: Role }>()
-        : await c.env.DB.prepare('SELECT workspace_id, role FROM memberships WHERE user_id = ? ORDER BY created_at LIMIT 1').bind(row.id).first<{ workspace_id: string; role: Role }>();
-      if (!m) throw new HTTPException(403, { message: 'No access to this workspace' });
-      c.set('user', row);
-      c.set('wsId', m.workspace_id);
-      c.set('role', m.role);
-      principal = `user:${row.id}`;
-    }
+    if (!row) throw new HTTPException(401, { message: token ? 'Session expired' : 'Not signed in' });
+    const wanted = c.req.header('x-workspace-id');
+    const m = wanted
+      ? await c.env.DB.prepare('SELECT workspace_id, role FROM memberships WHERE user_id = ? AND workspace_id = ?').bind(row.id, wanted).first<{ workspace_id: string; role: Role }>()
+      : await c.env.DB.prepare('SELECT workspace_id, role FROM memberships WHERE user_id = ? ORDER BY created_at LIMIT 1').bind(row.id).first<{ workspace_id: string; role: Role }>();
+    if (!m) throw new HTTPException(403, { message: 'No access to this workspace' });
+    c.set('user', row);
+    c.set('wsId', m.workspace_id);
+    c.set('role', m.role);
+    principal = `user:${row.id}`;
   }
   await rateLimit(c, principal, limit);
   await next();

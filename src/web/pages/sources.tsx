@@ -84,7 +84,7 @@ export function Sources() {
         kind: disc?.catalog?.kind,
         languages: disc?.catalog?.languages,
       });
-      setInfo(`${r.name} is set up as a ${TYPE_LABEL[r.capture_type] ?? r.capture_type} source. ${r.items_seen} items were readable on first check. Capture runs every 15 minutes, or use “Run capture now”.`);
+      setInfo(`${r.name} is set up as a ${TYPE_LABEL[r.capture_type] ?? r.capture_type} source. ${r.items_seen} items were readable on first check. Capture runs every 5 minutes, or use “Run capture now”.`);
       setDisc(null); setChosen(''); setUrl(''); setSrcName(''); setPickedName('');
       reloadAll();
     } catch (e) {

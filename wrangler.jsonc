@@ -20,8 +20,8 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Feed capture + alert evaluation every 15 minutes.
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // Feed capture + alert evaluation every 5 minutes.
+  "triggers": { "crons": ["*/5 * * * *"] },
   // Realtime: one Durable Object per workspace (SQLite-backed class; works on the free plan).
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "WorkspaceHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceHub"] }],
@@ -29,8 +29,6 @@
   "ai": { "binding": "AI" },
   "vars": {
     "ALLOW_SIGNUP": "true",
-    // Open access: no sign-in while the product is being built. Set "false" when auth is added back.
-    "OPEN_ACCESS": "true",
     // Workers AI: one suitable model per feature (all run through the AI binding above).
     "AI_EMBED_MODEL": "@cf/baai/bge-m3",
     "AI_MERGE_THRESHOLD": "0.82",

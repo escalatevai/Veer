@@ -36,8 +36,18 @@ const me = r.data.user.id;
 r = await call('GET', '/api/outlets');
 check('starter outlets seeded, all unverified', r.data.outlets.length > 20 && r.data.outlets.every((o) => o.freshness === 'unverified'));
 
-r = await call('POST', '/api/demo/load');
-check('demo data loads', r.status === 200 && r.data.articles >= 12, JSON.stringify(r.data));
+const manual = [
+  { outlet_name: 'The Star', kind: 'online', title: 'Seri Maju apologises for outage, promises compensation', url: 'https://smoke.example.my/en1' },
+  { outlet_name: 'The Vibes', kind: 'online', title: 'Seri Maju apologises for outage, promises compensation', url: 'https://smoke.example.my/en2' },
+  { outlet_name: 'Berita Harian', kind: 'online', title: 'Seri Maju mohon maaf gangguan rangkaian, janji pampasan', url: 'https://smoke.example.my/ms1' },
+  { outlet_name: 'Malay Mail', kind: 'online', title: 'Pelanggan Seri Maju lapor gangguan rangkaian di Lembah Klang', url: 'https://smoke.example.my/ms2' },
+  { outlet_name: 'Sin Chew Daily (星洲日报)', kind: 'online', title: 'Seri Maju就网络中断道歉并承诺赔偿', url: 'https://smoke.example.my/zh1' },
+  { outlet_name: 'China Press (中国报)', kind: 'online', title: 'Seri Maju用户反映巴生谷网络中断', url: 'https://smoke.example.my/zh2' },
+];
+for (const a of manual) {
+  r = await call('POST', '/api/articles', a);
+  check('manual coverage added', r.status === 201, JSON.stringify(r.data));
+}
 
 r = await call('GET', '/api/articles?q=' + encodeURIComponent('seri maju'));
 check('grouped search returns stories', r.data.total > 0 && r.data.rows.some((x) => x.articles_n > 1), JSON.stringify(r.data).slice(0, 300));
@@ -86,7 +96,7 @@ r = await call('GET', `/api/reports/${rep}`);
 const cov = r.data.preview.coverage;
 check('report separates measured / tagged / estimated', cov.measured.stories > 0 && cov.analyst_tagged.note && cov.estimated.note, JSON.stringify(Object.keys(cov)));
 check('share of voice computed', cov.share_of_voice?.entities.length === 2);
-check('demo data flagged in report', r.data.preview.contains_demo_data === true);
+check('report contains no sample data flag', r.data.preview.contains_demo_data === false);
 
 r = await call('POST', `/api/reports/${rep}/publish`, { expires_days: 7 });
 check('cannot publish unapproved report', r.status === 409, JSON.stringify(r.data));

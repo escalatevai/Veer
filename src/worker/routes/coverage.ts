@@ -10,7 +10,6 @@ import { insertArticle, loadCandidates, runIngest } from '../ingest';
 import { isSafeFeedUrl } from '../net';
 import { sourceHealth } from '../sources';
 import { freshness } from '../../shared/stats';
-import { loadDemoData, removeDemoData } from '../seed';
 import type { Lang } from '../../shared/text';
 import { makePublish } from '../realtime';
 import { enrichHook } from '../hooks';
@@ -243,7 +242,7 @@ coverage.get('/capture/status', async (c) => {
     runs,
     events,
     outlets_without_feed: no_feed?.n ?? 0,
-    note: 'Outlets with an enabled source are captured every 15 minutes. A source can be an RSS/Atom feed, a sitemap or a public article listing page. Print, broadcast and social coverage enters via manual clippings or CSV import.',
+    note: 'Outlets with an enabled source are captured every 5 minutes. A source can be an RSS/Atom feed, a sitemap or a public article listing page. Print, broadcast and social coverage enters via manual clippings or CSV import.',
   });
 });
 
@@ -252,18 +251,6 @@ coverage.post('/capture/run', requireRole('manager'), async (c) => {
   const s = await runIngest(c.env.DB, { workspaceId: c.get('wsId'), trigger: 'manual', hooks: { publish, enrich: enrichHook(c.env) } });
   await audit(c.env.DB, c.get('wsId'), actor(c), 'capture.run_manual', null, null, { ...s });
   return c.json(s);
-});
-
-// ───────────── Demo data ─────────────
-coverage.post('/demo/load', requireRole('owner'), async (c) => {
-  const n = await loadDemoData(c.env.DB, c.get('wsId'));
-  await audit(c.env.DB, c.get('wsId'), actor(c), 'demo.loaded', null, null, { articles: n });
-  return c.json({ articles: n });
-});
-coverage.delete('/demo', requireRole('owner'), async (c) => {
-  const n = await removeDemoData(c.env.DB, c.get('wsId'));
-  await audit(c.env.DB, c.get('wsId'), actor(c), 'demo.removed', null, null, { articles: n });
-  return c.json({ articles: n });
 });
 
 // ───────────── Entities & saved searches ─────────────
