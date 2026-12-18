@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, BarChart3, Bell, CheckCircle2, Command, FileText, FolderKanban, LayoutDashboard, ListChecks, Loader2, LogOut, Moon,
-  Newspaper, Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Target, Users, type LucideIcon,
+  Flame, Newspaper, Radar, Radio, Rss, Search, Settings, Sparkles, Sun, Target, Users, type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
 import { api, fmtDay, LANG_LABEL, KIND_LABEL } from './api';
@@ -239,6 +239,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Intelligence',
     items: [
+      { to: '/emerging', label: 'Emerging', icon: Flame, hint: 'Stories gaining speed in the last 24 hours' },
       { to: '/insights', label: 'Insights', icon: BarChart3, hint: 'Coverage trends, share of voice and sentiment' },
       { to: '/search', label: 'Search', icon: Search, hint: 'Find coverage in BM, EN and 中文' },
       { to: '/alerts', label: 'Alerts', icon: Bell, hint: 'Crisis rules and open alerts' },
