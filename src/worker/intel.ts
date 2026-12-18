@@ -48,6 +48,8 @@ export async function computeEmerging(db: D1Database, wsId: string, now = new Da
 
   const t = now.getTime();
   const h = 3600_000;
+  // Ignore future-dated rows (beyond 1h skew) so backtests and clock skew stay honest.
+  for (const [g, rows] of byGroup) byGroup.set(g, rows.filter((r) => Date.parse(r.ts) <= t + h));
   const stories: EmergingStory[] = [];
 
   for (const [group_id, rows] of byGroup) {
@@ -87,12 +89,15 @@ export async function computeEmerging(db: D1Database, wsId: string, now = new Da
     });
   }
 
-  // Rank: momentum, then spread, then volume. Only stories with real movement surface.
-  stories.sort((a, b) => b.momentum - a.momentum || b.spread - a.spread || b.articles_24h - a.articles_24h);
+  // Rank: momentum, then spread, then volume. Only stories with real movement surface:
+  // momentum 25+ (after thin-story caps) or a high/critical tagged risk. Thin wire pairs
+  // (momentum 20 or less) stay out of the list instead of filling it.
+  const surfaced = stories.filter((s) => s.momentum >= 25 || s.risk === 'high' || s.risk === 'critical');
+  surfaced.sort((a, b) => b.momentum - a.momentum || b.spread - a.spread || b.articles_24h - a.articles_24h);
 
   return {
     generated_at: now.toISOString(),
-    emerging: stories.slice(0, limit),
-    note: 'Heuristic ranking from captured articles only (last 24h vs prior 24h). Momentum uses volume, speed and spread across outlets and languages. Risk uses analyst-tagged negative share; untagged stories cannot be critical. This is a routing aid, not a prediction.',
+    emerging: surfaced.slice(0, limit),
+    note: 'Heuristic ranking from captured articles only (last 24h vs prior 24h). Only stories with momentum 25+ (or high/critical tagged risk) are listed. Momentum uses volume, speed and spread across outlets and languages; new stories start at neutral velocity. Risk uses analyst-tagged negative share; untagged stories stay low unless very large and very wide. This is a routing aid, not a prediction.',
   };
 }

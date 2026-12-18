@@ -16,6 +16,25 @@ test('scoreStory: fast, wide, negative story scores high and critical', () => {
   assert.match(riskAction('critical'), /Brief/);
 });
 
+test('scoreStory tuning: new thin story has neutral velocity and no risk without tags', () => {
+  // Tuned against real-feed false positives: 2 fresh articles used to score velocity 2x,
+  // momentum 36, tying with real multi-outlet stories. Now velocity is neutral (no baseline),
+  // momentum is capped at 25, and risk stays low with no analyst tags.
+  const s = scoreStory({ articles24: 2, articlesPrev24: 0, articles3h: 2, outlets24: 2, languages24: 1, negative: 0, tagged: 0, ageHours: 2 });
+  assert.equal(s.velocity, 1);
+  assert.ok(s.momentum <= 25);
+  assert.equal(s.risk, 'low');
+  assert.equal(s.phase, 'peak');
+  assert.ok(s.why.every((w) => !w.includes('vs prior')));
+});
+
+test('scoreStory tuning: velocity uses a real baseline when one exists', () => {
+  const s = scoreStory({ articles24: 8, articlesPrev24: 2, articles3h: 4, outlets24: 4, languages24: 2, negative: 0, tagged: 0, ageHours: 30 });
+  assert.equal(s.velocity, 4);
+  assert.ok(s.momentum > 25);
+  assert.equal(s.risk, 'low'); // no tags: volume alone cannot raise risk
+});
+
 test('scoreStory: quiet single-outlet story stays low', () => {
   const s = scoreStory({ articles24: 1, articlesPrev24: 1, articles3h: 0, outlets24: 1, languages24: 1, negative: 0, tagged: 0, ageHours: 30 });
   assert.equal(s.risk, 'low');
@@ -43,7 +62,7 @@ test('computeEmerging ranks a spreading story first, with timeline and outlets',
   await db.prepare(`UPDATE articles SET sentiment='negative' WHERE workspace_id=? AND title=?`).bind(ws, hot).run();
 
   const out = await computeEmerging(db, ws, now, 10);
-  assert.ok(out.emerging.length >= 2);
+  assert.ok(out.emerging.length >= 1); // thin 1-article story is filtered out by the momentum threshold
   assert.equal(out.emerging[0].title, hot);
   assert.ok(out.emerging[0].article_id);
   assert.equal(out.emerging[0].outlets_24h, 4);
