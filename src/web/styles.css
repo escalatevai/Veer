@@ -204,6 +204,15 @@
     @apply relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] font-medium text-muted-foreground no-underline transition-colors hover:bg-surface-2 hover:text-foreground;
   }
   .nav-link.active { @apply bg-primary/10 text-primary; }
+  /* Enterprise polish: skeleton loading, smooth scroll, table scroll on small screens. */
+  .skeleton { @apply animate-pulse rounded-lg bg-surface-2; }
+  html { scroll-behavior: smooth; }
+  ::selection { background: color-mix(in oklab, var(--color-primary) 28%, transparent); }
+  @media (max-width: 768px) {
+    .card table { display: block; overflow-x: auto; white-space: nowrap; }
+    .card table thead, .card table tbody { min-width: 560px; }
+  }
+
   .nav-link.active::before {
     content: "";
     @apply absolute -left-2 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-primary;

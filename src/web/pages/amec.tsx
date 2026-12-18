@@ -202,9 +202,6 @@ function AmecEditor({ id, data, onSaved }: { id: string; data: any; onSaved: () 
           actions={<Badge tone="ok">Measured</Badge>}
         >
           {data.warnings?.map((w: string) => <Notice key={w}>{w}</Notice>)}
-          {m.origin_mix.some((o: any) => o.origin === 'demo') && (
-            <Notice>This scope includes sample data. Remove it in Setup before sharing figures with a client.</Notice>
-          )}
           <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat value={m.stories} label="Unique stories" icon={Newspaper} hint={`${m.articles} ${m.articles === 1 ? 'article' : 'articles'} captured`} />
             <Stat value={m.outlets} label="Outlets reporting" icon={Globe} hint="Distinct outlets in scope" />

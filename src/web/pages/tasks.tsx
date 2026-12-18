@@ -20,6 +20,7 @@ export function Tasks() {
   const canEdit = useCan('analyst');
   const [tab, setTab] = useState<'mine' | 'all'>('mine');
   const [status, setStatus] = useState<'open' | 'todo' | 'doing' | 'done'>('open');
+  const [text, setText] = useState('');
   const list = useLoad(() => api('GET', `/tasks${tab === 'mine' ? '?assignee=me' : ''}`), [tab]);
   const camps = useLoad(() => api('GET', '/campaigns'), []);
   const members = useLoad(() => api('GET', '/workspace/members'), []);
@@ -65,6 +66,8 @@ export function Tasks() {
   const now = Date.now();
   const all = (list.data.tasks ?? []) as any[];
   const visible = all.filter((t) => {
+    const q = text.trim().toLowerCase();
+    if (q && !`${t.title} ${t.description ?? ''} ${t.campaign_name ?? ''}`.toLowerCase().includes(q)) return false;
     if (status === 'done') return t.status === 'done';
     if (status === 'open') return t.status !== 'done';
     return t.status === status;
@@ -90,7 +93,9 @@ export function Tasks() {
         <Stat value={dueSoon.length} label="Due in 48 hours" icon={Clock} hint="Coming up next" />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Input aria-label="Filter tasks by text" placeholder="Filter by title or details…" value={text} onChange={(e) => setText(e.target.value)} className="w-full sm:w-64" />
+        <div className="flex flex-wrap items-center justify-between gap-3 flex-1">
         <div className="inline-flex rounded-xl border border-border bg-surface p-1 shadow-card">
           {([['mine', 'Assigned to me'], ['all', 'All tasks']] as const).map(([t, label]) => (
             <Button key={t} size="sm" variant={tab === t ? 'default' : 'ghost'} className="h-8 rounded-lg px-3" aria-pressed={tab === t} onClick={() => { setTab(t); setInfo(null); }}>
@@ -104,6 +109,7 @@ export function Tasks() {
               {s === 'open' ? 'Open' : STATUS_LABEL[s]}
             </Button>
           ))}
+        </div>
         </div>
       </div>
 

@@ -231,9 +231,6 @@ export function Insights() {
                   ) : <p className="small muted m-0">No outlet in this scope has an audience figure yet. Add one in Sources to see an estimate.</p>}
                   <p className="small muted mb-0 mt-3">{e.note}</p>
                 </Card>
-                {m.origin_mix.some((o: any) => o.origin === 'demo') && (
-                  <Notice>This scope includes sample data. Remove it in Setup before sharing figures with a client.</Notice>
-                )}
               </div>
             </div>
           </>

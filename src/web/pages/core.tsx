@@ -23,6 +23,7 @@ const PREVIEW_MENTIONS = [
 const inputClass = 'h-11 w-full rounded-lg border border-neutral-300 bg-white px-3.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10';
 
 export function Login({ onDone }: { onDone: () => void }) {
+  const [showPw, setShowPw] = useState(false);
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [f, setF] = useState({ email: '', password: '', name: '', workspace: '' });
   const [err, setErr] = useState<string | null>(null);
@@ -100,7 +101,10 @@ export function Login({ onDone }: { onDone: () => void }) {
                 </div>
                 <div>
                   <label htmlFor="p" className="mb-1.5 block text-[13px] font-medium text-neutral-700">{mode === 'signup' ? 'Password (10+ characters)' : 'Password'}</label>
-                  <input id="p" type="password" required minLength={mode === 'signup' ? 10 : 1} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} className={inputClass} />
+                  <div className="relative">
+                    <input id="p" type={showPw ? 'text' : 'password'} required minLength={mode === 'signup' ? 10 : 1} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} className={inputClass + ' pr-16'} />
+                    <button type="button" aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw} onClick={() => setShowPw((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">{showPw ? 'Hide' : 'Show'}</button>
+                  </div>
                 </div>
                 {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-800">{err}</div>}
                 <button type="submit" disabled={busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#e01b2f] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#c41527] disabled:cursor-not-allowed disabled:opacity-60">
@@ -166,6 +170,10 @@ export function Login({ onDone }: { onDone: () => void }) {
         </div>
       </div>
 
+      <div className="mx-auto max-w-[1320px] px-6 pt-6 md:px-12">
+        <p className="m-0 text-center text-[11px] leading-relaxed text-neutral-500">Enterprise controls: PBKDF2 password hashing, hashed sessions, login throttling, append-only audit trail, scoped API keys, and role-based access. Contact data follows Malaysia PDPA 2010; your organisation stays responsible for lawful basis and retention.</p>
+      </div>
+
       {/* Capability strip (no made-up usage figures) */}
       <div className="border-t border-neutral-200 bg-[#f7f7f8]">
         <div className="mx-auto grid max-w-[1320px] grid-cols-2 gap-x-6 gap-y-8 px-6 py-9 md:px-12 lg:grid-cols-4">
@@ -225,12 +233,42 @@ const DASH_TABS = [
   { to: '/reports', label: 'Reports', icon: FileText },
 ];
 
+function EmergingPreview() {
+  const { data, reload } = useLoad(() => api('GET', '/intel?limit=3'), []);
+  useEvent(['articles.new', 'capture.done'], () => reload());
+  const stories: any[] = data?.emerging ?? [];
+  return (
+    <section className="mt-4 rounded-2xl border border-border bg-surface p-5 shadow-card" aria-label="Emerging stories">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="m-0 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"><Radar className="h-4 w-4 text-primary" /> Emerging stories</h2>
+        <Link to="/emerging" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground no-underline hover:text-foreground">Open Emerging <ArrowRight className="h-3.5 w-3.5" /></Link>
+      </div>
+      {!data ? <div className="mt-3"><Loading /></div> : stories.length === 0 ? (
+        <p className="mb-0 mt-3 text-sm text-muted-foreground">No stories are gaining speed right now. Capture runs every 5 minutes.</p>
+      ) : (
+        <div className="mt-3 divide-y divide-border">
+          {stories.map((s: any) => (
+            <div key={s.group_id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-0">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary tabular-nums">{s.momentum}</span>
+              <div className="min-w-0 flex-1">
+                <div className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{s.title}</div>
+                <div className="mt-1 text-xs text-muted-foreground">Momentum {s.momentum}/100 · {s.outlets_24h} outlets · {s.articles_24h} articles in 24h</div>
+              </div>
+              <Badge tone={s.risk === 'low' ? 'ok' : s.risk === 'medium' ? 'warn' : 'bad'}>{s.risk} risk</Badge>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Dashboard() {
   const { me } = useMe();
   const { data, error, loading, reload } = useLoad(() => api('GET', '/dashboard'), []);
   useEvent(['alert.created', 'alert.updated', 'articles.new', 'capture.done', 'task.created', 'approval.updated'], () => reload());
   if (loading) return <Loading />;
-  if (error || !data) return <ErrorBox message={error ?? 'Could not load the dashboard'} />;
+  if (error || !data) return <ErrorBox message={error ?? 'Could not load the dashboard'} onRetry={reload} />;
   const d = data;
 
   const hour = new Date().getHours();
@@ -410,6 +448,8 @@ export function Dashboard() {
         <Link to="/search" className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary no-underline hover:underline">View all mentions ({d.total_stories ?? 0}) <ArrowRight className="h-3.5 w-3.5" /></Link>
       </section>
 
+      <EmergingPreview />
+
       {/* Risk intelligence */}
       <section className="mt-4 rounded-2xl border border-border bg-surface p-5 shadow-card" aria-label="Risk intelligence">
         <div className="flex items-center justify-between gap-3">
@@ -501,6 +541,7 @@ export function Search() {
   );
   const toggle = (arr: string[], v: string, set: (x: string[]) => void) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const run = (e?: React.FormEvent) => { e?.preventDefault(); setOffset(0); setSubmitted({ q, langs, kinds, from, to, grouped, campaign }); };
+  const clearAll = () => { setQ(''); setLangs([]); setKinds([]); setFrom(''); setTo(''); setCampaign(''); setGrouped(true); setOffset(0); setSubmitted({ q: '', langs: [], kinds: [], from: '', to: '', grouped: true, campaign: '' }); };
   const apply = (s: any) => { setQ(s.query); setLangs(s.filters.languages ?? []); setKinds(s.filters.kinds ?? []); setOffset(0); setSubmitted({ q: s.query, langs: s.filters.languages ?? [], kinds: s.filters.kinds ?? [], from, to, grouped, campaign }); };
 
   const save = async () => {
@@ -521,6 +562,7 @@ export function Search() {
             <Input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder='e.g. petronas OR 国油 -boikot   |   "harga minyak"' />
           </div>
           <Button style={{ alignSelf: 'end' }}>Search</Button>
+          <Button type="button" variant="ghost" style={{ alignSelf: 'end' }} onClick={clearAll}>Clear</Button>
         </div>
         <p className="small muted" style={{ margin: 0 }}>
           Words are ANDed. Use <code>OR</code> for alternatives (put each language's name for a brand on one line), <code>"quotes"</code> for an exact phrase, <code>-word</code> to exclude. Chinese needs 2+ characters; Traditional and Simplified match each other for common characters.
@@ -596,6 +638,7 @@ export function Alerts() {
   const canAck = useCan('analyst');
   const canRules = useCan('manager');
   const [status, setStatus] = useState('open');
+  const [sevFilter, setSevFilter] = useState('');
   const list = useLoad(() => api('GET', '/alerts' + qs({ status, limit: 100 })), [status]);
   const rules = useLoad(() => api('GET', '/alerts/rules'), []);
   const [err, setErr] = useState<string | null>(null);
@@ -616,11 +659,16 @@ export function Alerts() {
     <>
       <PageHeader title="Alerts" description="Crisis signals from your rules, with an audit trail for every decision." />
       <ErrorBox message={err ?? list.error ?? rules.error} />
-      <div className="mb-4 inline-flex rounded-xl border border-border bg-surface p-1 shadow-card">
-        {['open', 'acknowledged', 'resolved'].map((s) => <Button size="sm" variant={status === s ? 'default' : 'ghost'} className="h-8 rounded-lg px-3 capitalize" key={s} aria-pressed={status === s} onClick={() => setStatus(s)}>{s}</Button>)}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-xl border border-border bg-surface p-1 shadow-card">
+          {['open', 'acknowledged', 'resolved'].map((s) => <Button size="sm" variant={status === s ? 'default' : 'ghost'} className="h-8 rounded-lg px-3 capitalize" key={s} aria-pressed={status === s} onClick={() => setStatus(s)}>{s}</Button>)}
+        </div>
+        <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">Severity
+          {['', 'critical', 'high', 'medium', 'low'].map((s) => <Button key={s || 'all'} size="sm" variant={sevFilter === s ? 'default' : 'outline'} className="h-7 rounded-full px-2.5 capitalize" aria-pressed={sevFilter === s} onClick={() => setSevFilter(s)}>{s || 'All'}</Button>)}
+        </div>
       </div>
       <Card>
-        {list.loading ? <Loading /> : !list.data?.alerts?.length ? <Empty>No {status} alerts.</Empty> : list.data.alerts.map((a: any) => (
+        {list.loading ? <Loading /> : !(list.data?.alerts ?? []).filter((a: any) => !sevFilter || a.severity === sevFilter).length ? <Empty>No {status} alerts{sevFilter ? ` with ${sevFilter} severity` : ''}.</Empty> : (list.data?.alerts ?? []).filter((a: any) => !sevFilter || a.severity === sevFilter).map((a: any) => (
           <div className="story" key={a.id}>
             <div className="row"><SeverityBadge s={a.severity} /><span className="title">{a.title}</span></div>
             <div className="small muted">{fmtDate(a.triggered_at)} · rule “{a.rule_name}” ({a.rule_snapshot.type}: <code>{a.rule_snapshot.query}</code>)</div>

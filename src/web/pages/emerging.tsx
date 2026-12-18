@@ -24,6 +24,7 @@ export function Emerging() {
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [taskErr, setTaskErr] = useState<string | null>(null);
+  const [risk, setRisk] = useState('');
   const { data, error, loading, reload } = useLoad(() => api('GET', '/intel?limit=20'), []);
   const makeTask = async (s: any) => {
     setBusy(s.group_id); setTaskErr(null);
@@ -39,13 +40,16 @@ export function Emerging() {
   };
   useEvent(['articles.new', 'capture.done'], () => reload());
   if (loading) return <Loading />;
-  if (error || !data) return <ErrorBox message={error ?? 'Could not load emerging stories'} />;
-  const stories: any[] = data.emerging ?? [];
+  if (error || !data) return <ErrorBox message={error ?? 'Could not load emerging stories'} onRetry={reload} />;
+  const stories: any[] = (data.emerging ?? []).filter((s: any) => !risk || (risk === 'watch' ? s.risk !== 'low' : s.risk === risk));
   return (
     <>
       <PageHeader title="Emerging stories" description="Stories gaining speed in the last 24 hours, ranked by momentum, spread and analyst-tagged risk. No rule setup needed." />
       <Notice>{data.note}</Notice>
       <ErrorBox message={taskErr} />
+      <div className="mb-4 inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">Risk
+        {[['', 'All'], ['low', 'Low'], ['watch', 'Watch (medium+)'], ['high', 'High'], ['critical', 'Critical']].map(([v, label]) => <Button key={v || 'all'} size="sm" variant={risk === v ? 'default' : 'outline'} className="h-7 rounded-full px-2.5" aria-pressed={risk === v} onClick={() => setRisk(v)}>{label}</Button>)}
+      </div>
       {stories.length ? stories.map((s: any) => (
         <Card key={s.group_id} title={s.title} actions={
           <span className="flex items-center gap-2">

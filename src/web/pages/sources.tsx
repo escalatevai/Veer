@@ -148,7 +148,7 @@ export function Sources() {
 
       <Card
         title="Source health"
-        description="Checked every 15 minutes. A failing source retries with backoff; its last error stays visible here."
+        description="Checked every 5 minutes. A failing source retries with backoff; its last error stays visible here."
         actions={canRun && <Button variant="secondary" disabled={busy === 'run'} onClick={runCapture}>{busy === 'run' ? 'Running…' : 'Run capture now'}</Button>}
       >
         {status.error ? <ErrorBox message={status.error} /> : status.loading || !data ? <Loading /> : (

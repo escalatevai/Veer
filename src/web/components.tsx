@@ -61,17 +61,28 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
 }
 
 // ───────────── Primitives ─────────────
-export const ErrorBox = ({ message }: { message?: string | null }) =>
+export const ErrorBox = ({ message, onRetry }: { message?: string | null; onRetry?: () => void }) =>
   message ? (
-    <Alert variant="destructive" className="my-s3 rounded-xl border-danger/40 bg-danger/5 text-danger">
+    <Alert variant="destructive" className="my-s3 flex flex-wrap items-center justify-between gap-3 rounded-xl border-danger/40 bg-danger/5 text-danger">
       <AlertDescription>{message}</AlertDescription>
+      {onRetry && <Button size="sm" variant="secondary" onClick={onRetry}>Try again</Button>}
     </Alert>
   ) : null;
 
+/** Skeleton loading: calm placeholder blocks instead of a bare spinner. */
 export const Loading = () => (
-  <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-    <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+  <div className="space-y-3" role="status" aria-label="Loading">
+    <div className="skeleton h-5 w-40" />
+    <div className="skeleton h-24 w-full" />
+    <div className="skeleton h-24 w-full" />
+    <span className="sr-only">Loading…</span>
   </div>
+);
+
+export const Spinner = () => (
+  <span className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
+    <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+  </span>
 );
 
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
@@ -388,6 +399,9 @@ export function Layout() {
           <div className="flex items-center gap-2 px-1 text-[11px] text-muted-foreground" title="Alerts and new coverage appear without refreshing">
             <Radio className={cn('h-3.5 w-3.5', live ? 'text-ok' : 'text-warn')} />
             {live ? 'Live updates on' : 'Reconnecting…'}
+          </div>
+          <div className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+            Capture every 5 minutes · Veer enterprise workspace
           </div>
           <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface px-2.5 py-2">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#14b8a6,#0f766e)] text-xs font-semibold text-white">{initials}</span>
