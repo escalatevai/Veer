@@ -170,13 +170,29 @@ const safetyItem = z.object({
 export type SafetyLabel = z.infer<typeof safetyItem>;
 
 export async function classifySafety(ai: AiBinding | undefined, cfg: AiConfig, items: { id: string; text: string }[]): Promise<Map<string, SafetyLabel>> {
-  const raw = extractJson(await text(ai, cfg, 'classify', SAFETY_SYSTEM, JSON.stringify(items.map((i) => ({ id: i.id, text: i.text.slice(0, 500) })), null, 0), 1200));
-  const ids = new Set(items.map((i) => i.id));
   const out = new Map<string, SafetyLabel>();
-  for (const e of asArray(raw)) {
-    const p = safetyItem.safeParse(e);
-    if (p.success && ids.has(p.data.id)) out.set(p.data.id, p.data);
+  if (!items.length) return out;
+  // Small batches: a large batch makes the model cut its JSON short, which then fails to parse.
+  const CHUNK = 10;
+  let lastErr: unknown = null;
+  let failures = 0;
+  for (let i = 0; i < items.length; i += CHUNK) {
+    const chunk = items.slice(i, i + CHUNK);
+    const ids = new Set(chunk.map((c) => c.id));
+    try {
+      const raw = extractJson(await text(ai, cfg, 'classify', SAFETY_SYSTEM, JSON.stringify(chunk.map((c) => ({ id: c.id, text: c.text.slice(0, 500) }))), 1200));
+      const arr = Array.isArray(raw) ? raw : asArray((raw as { items?: unknown; results?: unknown })?.items ?? (raw as { results?: unknown })?.results);
+      for (const e of arr) {
+        const p = safetyItem.safeParse(e);
+        if (p.success && ids.has(p.data.id)) out.set(p.data.id, p.data);
+      }
+    } catch (e) {
+      failures++;
+      lastErr = e;
+    }
   }
+  // Only fail the whole call when no chunk gave a usable verdict. Items without a verdict are retried by the caller.
+  if (out.size === 0 && failures > 0) throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
   return out;
 }
 

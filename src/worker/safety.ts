@@ -114,8 +114,9 @@ export async function scanChildSafety(
     const items = rows.map((r) => ({ id: r.id, text: `${r.title}. ${r.snippet ?? ''}` }));
     try {
       aiLabels = await classifySafety(ai, cfg, items);
-      res.ai_used = true;
-      await logUsage(db, wsId, null, 'safety', modelFor(cfg, 'classify'), items.length, true).catch(() => undefined);
+      res.ai_used = aiLabels.size > 0;
+      const all = aiLabels.size === items.length;
+      await logUsage(db, wsId, null, 'safety', modelFor(cfg, 'classify'), items.length, all, all ? undefined : `no verdict for ${items.length - aiLabels.size} of ${items.length} items`).catch(() => undefined);
     } catch (e) {
       aiError = String((e as Error).message ?? e).slice(0, 200);
       res.errors.push(`ai: ${aiError}`);
@@ -125,19 +126,21 @@ export async function scanChildSafety(
     aiError = 'AI classifier not available';
     res.errors.push('ai: not available');
   }
-  const aiFailed = aiLabels === null;
 
   const now = nowIso();
   const stmts: D1PreparedStatement[] = [];
   const flaggedRows: { row: ScanRow; category: SafetyCategory; signals: string[]; ai: SafetyLabel | null }[] = [];
+  let noVerdict = 0;
 
   for (const row of rows) {
     const kw = keyword.get(row.id)!;
     const aiLabel = aiLabels?.get(row.id) ?? null;
+    if (!aiLabel) noVerdict++;
     const aiFlag = !!aiLabel && AI_FLAG_CATEGORIES.has(aiLabel.category) && aiLabel.risk === 'high';
     const flagged = kw.flagged || aiFlag;
     if (!flagged) {
-      if (aiFailed) {
+      if (!aiLabel) {
+        // No AI verdict yet: keep the item unreviewed for a retry, up to a small attempt cap.
         // No AI verdict yet: keep the item unreviewed for a retry, up to a small attempt cap.
         const attempts = (row.safety_attempts ?? 0) + 1;
         if (attempts >= SAFETY_AI_MAX_ATTEMPTS) {
@@ -171,9 +174,11 @@ export async function scanChildSafety(
   }
   if (stmts.length) await db.batch(stmts);
   res.flagged = flaggedRows.length;
-  if (aiFailed) {
+  if (noVerdict > 0) {
+    if (!aiError) res.errors.push(`ai: no verdict for ${noVerdict} of ${rows.length} items`);
     await audit(db, wsId, SYSTEM, 'safety.ai_failed', null, null, {
-      error: aiError, scanned: rows.length, deferred: res.deferred, gave_up: res.gave_up, max_attempts: SAFETY_AI_MAX_ATTEMPTS,
+      error: aiError ?? `no verdict for ${noVerdict} of ${rows.length} items`, scanned: rows.length, no_verdict: noVerdict,
+      deferred: res.deferred, gave_up: res.gave_up, max_attempts: SAFETY_AI_MAX_ATTEMPTS,
     }).catch(() => undefined);
   }
 
