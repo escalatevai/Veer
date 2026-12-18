@@ -3,6 +3,7 @@ import { isoMinutesAgo } from '../shared/stats';
 
 export interface EmergingStory {
   group_id: string;
+  article_id: string;
   title: string;
   first_outlet: string;
   url: string | null;
@@ -27,14 +28,14 @@ export interface EmergingStory {
 }
 
 interface Row {
-  group_id: string; title: string; outlet_name: string; url: string | null; ts: string;
+  id: string; group_id: string; title: string; outlet_name: string; url: string | null; ts: string;
   language: string; sentiment: string | null;
 }
 
 export async function computeEmerging(db: D1Database, wsId: string, now = new Date(), limit = 20): Promise<{ generated_at: string; emerging: EmergingStory[]; note: string }> {
   const since7d = isoMinutesAgo(7 * 24 * 60, now);
   const { results } = await db.prepare(
-    `SELECT a.group_id, a.title, a.outlet_name, a.url, a.ts, a.language, a.sentiment
+    `SELECT a.id, a.group_id, a.title, a.outlet_name, a.url, a.ts, a.language, a.sentiment
      FROM articles a WHERE a.workspace_id = ? AND a.ts >= ? ORDER BY a.group_id, a.ts ASC`,
   ).bind(wsId, since7d).all<Row>();
 
@@ -74,7 +75,7 @@ export async function computeEmerging(db: D1Database, wsId: string, now = new Da
     });
 
     stories.push({
-      group_id, title: first.title, first_outlet: first.outlet_name, url: first.url,
+      group_id, article_id: first.id, title: first.title, first_outlet: first.outlet_name, url: first.url,
       first_ts: first.ts, last_ts: rows[rows.length - 1].ts,
       articles_24h: in24.length, articles_prev_24h: prev24, articles_3h: in3,
       outlets_24h: outlets.length, languages_24h: languages.length,

@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, Newspaper, TrendingUp } from 'lucide-react';
+import { Check, Flame, ListChecks, Newspaper, TrendingUp } from 'lucide-react';
 import { api, fmtDate } from '../api';
-import { Badge, Card, Empty, ErrorBox, Loading, Notice, PageHeader, useEvent, useLoad } from '../components';
+import { Badge, Card, Empty, ErrorBox, Loading, Notice, PageHeader, useCan, useEvent, useLoad, useMe } from '../components';
+import { Button } from '@/components/ui/button';
 
 const RISK_TONE: Record<string, string> = { critical: 'bad', high: 'bad', medium: 'warn', low: 'ok' };
 
@@ -17,7 +19,24 @@ function MiniBars({ rows }: { rows: { bucket: string; articles: number }[] }) {
 }
 
 export function Emerging() {
+  const canWrite = useCan('analyst');
+  const { me } = useMe();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [done, setDone] = useState<Record<string, boolean>>({});
+  const [taskErr, setTaskErr] = useState<string | null>(null);
   const { data, error, loading, reload } = useLoad(() => api('GET', '/intel?limit=20'), []);
+  const makeTask = async (s: any) => {
+    setBusy(s.group_id); setTaskErr(null);
+    try {
+      await api('POST', '/tasks', {
+        title: `Respond: ${s.title}`.slice(0, 200),
+        description: `Emerging story · ${s.risk} risk · momentum ${s.momentum}/100 · ${s.velocity}x vs prior 24h · ${s.outlets_24h} outlets · ${s.why?.join('; ') ?? ''}${s.url ? ` · ${s.url}` : ''}`,
+        assignee_id: me.user.id,
+        article_id: s.article_id ?? null,
+      });
+      setDone((d) => ({ ...d, [s.group_id]: true }));
+    } catch (e) { setTaskErr((e as Error).message); } finally { setBusy(null); }
+  };
   useEvent(['articles.new', 'capture.done'], () => reload());
   if (loading) return <Loading />;
   if (error || !data) return <ErrorBox message={error ?? 'Could not load emerging stories'} />;
@@ -26,6 +45,7 @@ export function Emerging() {
     <>
       <PageHeader title="Emerging stories" description="Stories gaining speed in the last 24 hours, ranked by momentum, spread and analyst-tagged risk. No rule setup needed." />
       <Notice>{data.note}</Notice>
+      <ErrorBox message={taskErr} />
       {stories.length ? stories.map((s: any) => (
         <Card key={s.group_id} title={s.title} actions={
           <span className="flex items-center gap-2">
@@ -50,7 +70,14 @@ export function Emerging() {
               )}
               {s.why?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{s.why.map((w: string) => <Badge key={w}>{w}</Badge>)}</div>}
               <p className="mb-0 mt-3 text-sm"><strong>Suggested:</strong> {s.suggested_action}</p>
-              {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm text-primary hover:underline">Open first story</a>}
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">Open first story</a>}
+                {canWrite && (
+                  done[s.group_id]
+                    ? <span className="inline-flex items-center gap-1.5 text-sm text-ok"><Check className="h-4 w-4" /> Task created</span>
+                    : <Button size="sm" variant="secondary" disabled={busy === s.group_id} onClick={() => makeTask(s)}><ListChecks className="h-3.5 w-3.5" /> {busy === s.group_id ? 'Creating…' : 'Create task'}</Button>
+                )}
+              </div>
             </div>
             <div>
               <div className="mb-1 text-[11px] uppercase tracking-wide text-muted-foreground">Last 24h · 6h bars</div>

@@ -45,6 +45,7 @@ test('computeEmerging ranks a spreading story first, with timeline and outlets',
   const out = await computeEmerging(db, ws, now, 10);
   assert.ok(out.emerging.length >= 2);
   assert.equal(out.emerging[0].title, hot);
+  assert.ok(out.emerging[0].article_id);
   assert.equal(out.emerging[0].outlets_24h, 4);
   assert.equal(out.emerging[0].articles_24h, 4);
   assert.equal(out.emerging[0].timeline_6h.length, 4);
