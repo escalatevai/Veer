@@ -7,7 +7,7 @@ import {
 } from '../auth';
 import { audit, auditStmt, nowIso, randomToken, sha256Hex, uid } from '../db';
 import { body, notFound } from '../util';
-import { seedStarterOutlets } from '../seed';
+import { OPEN_USER, seedStarterOutlets } from '../seed';
 import { isSafeFeedUrl } from '../net';
 import { runIngest } from '../ingest';
 import { makePublish } from '../realtime';
@@ -20,7 +20,8 @@ const email = z.string().trim().toLowerCase().email().max(200);
 const password = z.string().min(10, 'Use at least 10 characters').max(200);
 
 authRoutes.post('/signup', async (c) => {
-  const { n } = (await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>())!;
+  // The open-access demo user is not a real account and must not block the first sign-up.
+  const { n } = (await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE id != ?').bind(OPEN_USER.id).first<{ n: number }>())!;
   // Open sign-up must be switched on deliberately; the very first account bootstraps the install.
   if (n > 0 && c.env.ALLOW_SIGNUP !== 'true') throw new HTTPException(403, { message: 'Sign-up is closed. Ask a workspace owner to add you.' });
   const b = await body(c, z.object({ email, password, name: z.string().trim().min(1).max(100), workspace: z.string().trim().min(2).max(100) }));
