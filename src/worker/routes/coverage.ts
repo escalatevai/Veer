@@ -9,7 +9,7 @@ import { filterFromParams, searchStories, buildFilter } from '../search';
 import { insertArticle, loadCandidates, runIngest } from '../ingest';
 import { isSafeFeedUrl } from '../net';
 import { sourceHealth } from '../sources';
-import { fetchSocialPreview, detectSocialPlatform, detectChatPlatform } from '../social';
+import { fetchSocialPreview, detectSocialPlatform, detectChatPlatform, detectOnionSite, fetchOnionPreview } from '../social';
 import { freshness } from '../../shared/stats';
 import type { Lang } from '../../shared/text';
 import { makePublish } from '../realtime';
@@ -121,19 +121,20 @@ coverage.post('/articles/social-link', requireRole('analyst'), async (c) => {
   const url = b.url;
   const social = detectSocialPlatform(url);
   const chat = social ? null : detectChatPlatform(url);
-  if (!social && !chat) throw new HTTPException(400, { message: 'That link is not a social post link. Supported now: X, Facebook, Instagram, TikTok, YouTube, Reddit, LinkedIn. For chat and dark web, add a clipping with the right source type.' });
-  if (!isSafeFeedUrl(url)) throw new HTTPException(400, { message: 'Only public https links are allowed' });
+  const onion = social || chat ? null : detectOnionSite(url);
+  if (!social && !chat && !onion) throw new HTTPException(400, { message: 'That link is not a social, chat or onion link. Supported now: X, Facebook, Instagram, TikTok, YouTube, Reddit, LinkedIn, Telegram (t.me) and .onion links. For other chat and dark web posts, add a clipping with the right source type.' });
   let preview;
-  try { preview = await fetchSocialPreview(url); } catch (e) { throw new HTTPException(422, { message: String((e as Error).message).slice(0, 400) }); }
+  try { preview = onion ? await fetchOnionPreview(url, c.env.ONION_GATEWAY) : await fetchSocialPreview(url); } catch (e) { throw new HTTPException(422, { message: String((e as Error).message).slice(0, 400) }); }
   const wsId = c.get('wsId');
   const o = await resolveOutlet(c.env.DB, wsId, preview.platform.label);
+  const sourceType = onion ? 'darkweb' : chat ? 'chat' : 'social';
   const r = await insertArticle(c.env.DB, wsId, {
     outletId: o.id, outletName: preview.platform.label, kind: 'social', origin: 'manual', url,
     title: preview.title, snippet: preview.snippet, publishedAt: preview.published,
-    languageHint: o.langs, sourceType: chat ? 'chat' : 'social', author: preview.author,
+    languageHint: o.langs, sourceType, author: preview.author,
   }, await loadCandidates(c.env.DB, wsId));
   if (r.status === 'rejected') throw new HTTPException(400, { message: r.reason ?? 'rejected' });
-  if (r.status === 'inserted') await audit(c.env.DB, wsId, actor(c), 'article.social_added', 'article', r.id!, { platform: preview.platform.label, url, author: preview.author, source_type: chat ? 'chat' : 'social' });
+  if (r.status === 'inserted') await audit(c.env.DB, wsId, actor(c), 'article.social_added', 'article', r.id!, { platform: preview.platform.label, url, author: preview.author, source_type: sourceType });
   return c.json({ ...r, preview: { title: preview.title, snippet: preview.snippet, author: preview.author, published: preview.published, platform: preview.platform.label } }, r.status === 'inserted' ? 201 : 200);
 });
 

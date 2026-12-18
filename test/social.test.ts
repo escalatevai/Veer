@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeDb } from './d1shim.ts';
 import { uid } from '../src/worker/db.ts';
 import { insertArticle, loadCandidates } from '../src/worker/ingest.ts';
-import { fetchSocialPreview, detectSocialPlatform, detectChatPlatform } from '../src/worker/social.ts';
+import { fetchSocialPreview, detectSocialPlatform, detectChatPlatform, detectOnionSite, toOnionGatewayUrl, fetchOnionPreview } from '../src/worker/social.ts';
 import { buildFilter, searchStories } from '../src/worker/search.ts';
 
 test('detectSocialPlatform accepts social hosts and rejects others', () => {
@@ -73,4 +73,44 @@ test('source_type is stored on articles and filters search results', async () =>
   assert.equal(res.total, 1);
   assert.equal(res.rows[0].source_type, 'social');
   assert.equal(res.rows[0].author, 'Acme Malaysia');
+});
+
+test('detectOnionSite accepts valid v3 onion links over http or https and rejects others', () => {
+  const key = 'a'.repeat(56);
+  assert.equal(detectOnionSite(`http://${key}.onion/posts/1`)?.id, 'onion');
+  assert.equal(detectOnionSite(`https://${key}.onion/`)?.id, 'onion');
+  assert.equal(detectOnionSite('http://short.onion/'), null);
+  assert.equal(detectOnionSite(`http://${'1'.repeat(16)}.onion/`), null);
+  assert.equal(detectOnionSite('https://x.com/a/status/1'), null);
+  assert.equal(detectOnionSite('file://abc.onion/a'), null);
+});
+
+test('toOnionGatewayUrl routes an onion link through the gateway domain', () => {
+  const key = 'b'.repeat(56);
+  assert.equal(toOnionGatewayUrl(`http://${key}.onion/posts/1?x=2`), `https://${key}.onion.ws/posts/1?x=2`);
+  assert.equal(toOnionGatewayUrl(`https://${key}.onion/`, 'https://example.org/'), `https://${key}.example.org/`);
+  assert.throws(() => toOnionGatewayUrl('https://example.com/a', 'onion.ws'), /not an onion site link/);
+  assert.throws(() => toOnionGatewayUrl(`http://${key}.onion/`, 'bad gateway'), /not a valid gateway domain/);
+});
+
+test('fetchOnionPreview reads the onion page through the gateway and parses its tags', async () => {
+  const key = 'c'.repeat(56);
+  let asked = '';
+  const html = `<html><head>
+    <meta property="og:title" content="Leak claim about Acme">
+    <meta property="og:description" content="A forum post says batch 7 failed.">
+    <meta name="author" content="anon99">
+    <meta property="article:published_time" content="2026-12-17T22:00:00Z">
+  </head><body></body></html>`;
+  const p = await fetchOnionPreview(`http://${key}.onion/thread/9`, 'onion.ws', async (u) => { asked = u; return html; });
+  assert.equal(asked, `https://${key}.onion.ws/thread/9`);
+  assert.equal(p.platform.label, 'Onion site');
+  assert.equal(p.title, 'Leak claim about Acme');
+  assert.equal(p.snippet, 'A forum post says batch 7 failed.');
+  assert.equal(p.author, 'anon99');
+  assert.equal(p.published, '2026-12-17T22:00:00.000Z');
+  await assert.rejects(
+    () => fetchOnionPreview(`http://${key}.onion/x`, 'onion.ws', async () => { throw new Error('HTTP 502'); }),
+    /onion gateway could not read this link/,
+  );
 });

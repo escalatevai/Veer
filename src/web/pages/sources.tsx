@@ -143,8 +143,9 @@ export function Sources() {
     try {
       const r = await api('POST', '/articles/social-link', { url: target });
       const p = r.preview;
+      const stLabel = /onion/i.test(p.platform) ? 'Dark web' : p.platform === 'Telegram' ? 'Chat' : 'Social';
       if (r.status === 'duplicate') setInfo(`${p.platform} post was already saved. The link already exists in coverage.`);
-      else setInfo(`Saved ${p.platform} post. Title: ${p.title}. ${p.author ? `Author: ${p.author}. ` : ''}${p.published ? `Posted ${fmtDate(p.published)}. ` : ''}Text excerpt saved. Open Search and filter by source type Social.`);
+      else setInfo(`Saved ${p.platform} post. Title: ${p.title}. ${p.author ? `Author: ${p.author}. ` : ''}${p.published ? `Posted ${fmtDate(p.published)}. ` : ''}Text excerpt saved. Open Search and filter by source type ${stLabel}.`);
       setSocialUrl('');
     } catch (e) { setErr((e as Error).message); }
     finally { setSocialBusy(false); }
@@ -375,13 +376,13 @@ export function Sources() {
               <Button>Add clipping</Button>
             </form>
           </Card>
-          <Card title="Paste a social post link" description="Saved as one Social item with its text excerpt, author and post time. We read only the public page. If the platform hides the text, paste the text as a clipping above.">
+          <Card title="Paste a social, chat or onion link" description="Saved as one Social, Chat or Dark web item with its text excerpt, author and post time. For social links we read only the public page. For .onion links we read the page through a public onion gateway. If the text cannot be read, paste the text as a clipping above.">
             <form className="stack" onSubmit={(e) => { e.preventDefault(); void saveSocialLink(); }}>
               <div className="row">
-                <Field id="sp-url" label="Social post link"><Input id="sp-url" type="url" required value={socialUrl} onChange={(e) => setSocialUrl(e.target.value)} placeholder="https://x.com/… or https://www.facebook.com/…" /></Field>
+                <Field id="sp-url" label="Post link (social, Telegram or .onion)"><Input id="sp-url" type="url" required value={socialUrl} onChange={(e) => setSocialUrl(e.target.value)} placeholder="https://x.com/…, https://t.me/… or http://….onion/…" /></Field>
                 <Button type="submit" disabled={!socialUrl.trim() || socialBusy}>{socialBusy ? 'Reading post…' : 'Save post'}</Button>
               </div>
-              <p className="small muted">Supported now: X (Twitter), Facebook, Instagram, TikTok, YouTube, Reddit, LinkedIn. Public Telegram (t.me) links save as Chat. Chat and dark web most often need a team account, so add those as clippings with the right source type.</p>
+              <p className="small muted">Supported now: X (Twitter), Facebook, Instagram, TikTok, YouTube, Reddit, LinkedIn, public Telegram (t.me) links (saved as Chat) and .onion links (saved as Dark web through a public onion gateway). Chat and dark web posts most often need a team account, so add those as clippings with the right source type.</p>
             </form>
           </Card>
           <Card title="Failed feeds dashboard" description="Which live sources failed, and the last error for each. Use Test now to retry a source.">

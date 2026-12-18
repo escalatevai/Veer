@@ -32,6 +32,8 @@
     // Public app URL for links in emails, and the Malaysia Time hour for the daily briefing email.
     "APP_URL": "https://veer.khaliffhaned.workers.dev",
     "BRIEFING_HOUR_MYT": "8",
+    // Tor-to-HTTP gateway domain for reading .onion links (tor2web style).
+    "ONION_GATEWAY": "onion.ws",
     // Workers AI: one suitable model per feature (all run through the AI binding above).
     "AI_EMBED_MODEL": "@cf/baai/bge-m3",
     "AI_MERGE_THRESHOLD": "0.82",
