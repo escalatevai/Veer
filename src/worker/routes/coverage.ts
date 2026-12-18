@@ -13,7 +13,7 @@ import { fetchSocialPreview, detectSocialPlatform, detectChatPlatform, detectOni
 import { freshness } from '../../shared/stats';
 import type { Lang } from '../../shared/text';
 import { makePublish } from '../realtime';
-import { enrichHook, notifyHook } from '../hooks';
+import { enrichHook, notifyHook, safetyHook } from '../hooks';
 
 export const coverage = new Hono<AppEnv>();
 coverage.use('*', requireAuth);
@@ -88,6 +88,7 @@ coverage.post('/articles', requireRole('analyst'), async (c) => {
   }, await loadCandidates(c.env.DB, wsId));
   if (r.status === 'rejected') throw new HTTPException(400, { message: r.reason ?? 'rejected' });
   if (r.status === 'inserted') await audit(c.env.DB, wsId, actor(c), 'article.added_manual', 'article', r.id!, { outlet: b.outlet_name, source_type: b.source_type ?? null, author: b.author ?? null });
+  if (r.status === 'inserted') await safetyHook(c.env)(wsId);
   return c.json(r, r.status === 'inserted' ? 201 : 200);
 });
 
@@ -111,6 +112,7 @@ coverage.post('/articles/import', requireRole('analyst'), async (c) => {
     if (r.status === 'rejected') errors.push({ row: i + 1, reason: r.reason ?? 'rejected' });
   }
   await audit(c.env.DB, wsId, actor(c), 'article.imported', null, null, { ...tally, rows: b.rows.length });
+  if (tally.inserted) await safetyHook(c.env)(wsId);
   return c.json({ ...tally, errors });
 });
 
@@ -135,6 +137,7 @@ coverage.post('/articles/social-link', requireRole('analyst'), async (c) => {
   }, await loadCandidates(c.env.DB, wsId));
   if (r.status === 'rejected') throw new HTTPException(400, { message: r.reason ?? 'rejected' });
   if (r.status === 'inserted') await audit(c.env.DB, wsId, actor(c), 'article.social_added', 'article', r.id!, { platform: preview.platform.label, url, author: preview.author, source_type: sourceType });
+  if (r.status === 'inserted') await safetyHook(c.env)(wsId);
   return c.json({ ...r, preview: { title: preview.title, snippet: preview.snippet, author: preview.author, published: preview.published, platform: preview.platform.label } }, r.status === 'inserted' ? 201 : 200);
 });
 
@@ -278,7 +281,7 @@ coverage.get('/capture/status', async (c) => {
 
 coverage.post('/capture/run', requireRole('manager'), async (c) => {
   const publish = makePublish(c.env);
-  const s = await runIngest(c.env.DB, { workspaceId: c.get('wsId'), trigger: 'manual', hooks: { publish, enrich: enrichHook(c.env), notify: notifyHook(c.env) } });
+  const s = await runIngest(c.env.DB, { workspaceId: c.get('wsId'), trigger: 'manual', hooks: { publish, safety: safetyHook(c.env), enrich: enrichHook(c.env), notify: notifyHook(c.env) } });
   await audit(c.env.DB, c.get('wsId'), actor(c), 'capture.run_manual', null, null, { ...s });
   return c.json(s);
 });

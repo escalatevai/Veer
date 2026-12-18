@@ -2,6 +2,16 @@ import { aiConfig, enrich } from './ai';
 import type { Env } from './env';
 import { makePublish } from './realtime';
 import { notifyAlert, type NotifyAlert } from './notify';
+import { scanChildSafety } from './safety';
+
+/** Child safety screen: flags possible child exploitation items, clears their excerpt, and raises a critical alert. */
+export const safetyHook = (env: Env) => async (wsId: string) => {
+  const notify: NotifyAlert = async (ws, alert) => { await notifyAlert(env, env.DB, ws, alert); };
+  return scanChildSafety(env.DB, env.AI, aiConfig(env), wsId, { limit: 40, publish: makePublish(env), notify }).catch((e) => {
+    console.warn('safety scan failed', String((e as Error).message));
+    return { scanned: 0, flagged: 0, alerts: 0, ai_used: false, errors: [String((e as Error).message)] };
+  });
+};
 
 /** Post-ingest AI enrichment; a no-op unless the workspace opted in and a provider exists. */
 export const enrichHook = (env: Env) => async (wsId: string) => {

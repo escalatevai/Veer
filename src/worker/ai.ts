@@ -154,6 +154,32 @@ export async function classify(ai: AiBinding | undefined, cfg: AiConfig, items: 
   return out;
 }
 
+// Child safety screen. Runs on untrusted headlines/excerpts, so the same JSON-data guard applies.
+// The model never repeats abusive detail: it only returns a category, a risk level and a short reason.
+const SAFETY_SYSTEM = `TASK:CHILD_SAFETY. You screen headlines and short excerpts from news, social, chat, forum and onion sources for child exploitation. ${GUARD}
+Categories: csam (child sexual abuse material), csae (child sexual abuse or sexual exploitation, grooming, sextortion, trafficking for sex), child_exploitation (other exploitation of a child such as trafficking or forced labour).
+Do not quote or describe abuse. Deciding a risk level: high = the item clearly concerns child exploitation (news report, allegation, sale, sharing, or discussion of it); low = unclear or a passing related mention; none = not about child exploitation.
+Return a JSON array: [{"id": string, "category": "none"|"csam"|"csae"|"child_exploitation", "risk": "none"|"low"|"high", "confidence": number 0-1, "reason": string (max 20 words)}] with one entry per input id.`;
+const safetyItem = z.object({
+  id: z.string(),
+  category: z.enum(['none', 'csam', 'csae', 'child_exploitation']),
+  risk: z.enum(['none', 'low', 'high']),
+  confidence: z.number().min(0).max(1),
+  reason: z.string().max(200).default(''),
+});
+export type SafetyLabel = z.infer<typeof safetyItem>;
+
+export async function classifySafety(ai: AiBinding | undefined, cfg: AiConfig, items: { id: string; text: string }[]): Promise<Map<string, SafetyLabel>> {
+  const raw = extractJson(await text(ai, cfg, 'classify', SAFETY_SYSTEM, JSON.stringify(items.map((i) => ({ id: i.id, text: i.text.slice(0, 500) })), null, 0), 1200));
+  const ids = new Set(items.map((i) => i.id));
+  const out = new Map<string, SafetyLabel>();
+  for (const e of asArray(raw)) {
+    const p = safetyItem.safeParse(e);
+    if (p.success && ids.has(p.data.id)) out.set(p.data.id, p.data);
+  }
+  return out;
+}
+
 export async function translate(ai: AiBinding | undefined, cfg: AiConfig, items: { id: string; text: string }[]) {
   const raw = extractJson(await text(ai, cfg, 'translate', TRANS_SYSTEM, JSON.stringify(items.map((i) => ({ id: i.id, text: i.text.slice(0, 400) })))));
   const ids = new Set(items.map((i) => i.id));
@@ -243,7 +269,7 @@ export async function enrich(
   if (n < 1) return { ...res, skipped: 'Daily AI budget used up' };
 
   const { results: arts } = await db.prepare(
-    `SELECT id, title, language, group_id, ts FROM articles WHERE workspace_id = ? AND ai_at IS NULL AND ts >= ? ORDER BY ts DESC LIMIT ?`,
+    `SELECT id, title, language, group_id, ts FROM articles WHERE workspace_id = ? AND ai_at IS NULL AND safety_flag IS NULL AND ts >= ? ORDER BY ts DESC LIMIT ?`,
   ).bind(wsId, new Date(Date.now() - 3 * 86400_000).toISOString(), n).all<{ id: string; title: string; language: string; group_id: string; ts: string }>();
   if (!arts.length) return { ...res, skipped: 'Nothing to process' };
   res.processed = arts.length;

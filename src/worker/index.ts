@@ -18,7 +18,7 @@ import { intel } from './routes/intel';
 import { notifications, telegramWebhook } from './routes/notifications';
 import { requireAuth } from './auth';
 import { makePublish } from './realtime';
-import { enrichHook, notifyHook } from './hooks';
+import { enrichHook, notifyHook, safetyHook } from './hooks';
 import { sendDailyBriefings } from './notify';
 import { purgeExpired } from './maintenance';
 
@@ -90,7 +90,7 @@ export default {
   // Cron: capture feeds, dedupe, then evaluate alert rules (see wrangler.jsonc triggers).
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(
-      runIngest(env.DB, { trigger: 'cron', hooks: { publish: makePublish(env), enrich: enrichHook(env), notify: notifyHook(env) } })
+      runIngest(env.DB, { trigger: 'cron', hooks: { publish: makePublish(env), safety: safetyHook(env), enrich: enrichHook(env), notify: notifyHook(env) } })
         .then((s) => console.log('ingest', JSON.stringify(s)))
         .catch((e) => console.error('ingest failed', e))
         .then(() => purgeExpired(env.DB))

@@ -26,7 +26,8 @@ const ftsIn = `a.rowid IN (SELECT rowid FROM articles_fts WHERE articles_fts MAT
 
 /** Builds the WHERE fragment (table alias `a`) shared by search, analytics, reports and alerts. */
 export async function buildFilter(db: D1Database, wsId: string, f: CoverageFilter): Promise<Built> {
-  const where: string[] = ['a.workspace_id = ?'];
+  // Flagged child safety items stay out of normal coverage results, reports and briefings.
+  const where: string[] = ['a.workspace_id = ?', 'a.safety_flag IS NULL'];
   const params: unknown[] = [wsId];
   const warnings: string[] = [];
   let empty = false;

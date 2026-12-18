@@ -11,7 +11,7 @@ import { seedStarterOutlets } from '../seed';
 import { isSafeFeedUrl } from '../net';
 import { runIngest } from '../ingest';
 import { makePublish } from '../realtime';
-import { enrichHook, notifyHook } from '../hooks';
+import { enrichHook, notifyHook, safetyHook } from '../hooks';
 
 export const authRoutes = new Hono<AppEnv>();
 export const wsRoutes = new Hono<AppEnv>();
@@ -41,7 +41,7 @@ authRoutes.post('/signup', async (c) => {
   // Start the first live capture right away instead of waiting for the next cron run.
   try {
     c.executionCtx.waitUntil(
-      runIngest(c.env.DB, { workspaceId: wsId, trigger: 'cron', hooks: { publish: makePublish(c.env), enrich: enrichHook(c.env), notify: notifyHook(c.env) } })
+      runIngest(c.env.DB, { workspaceId: wsId, trigger: 'cron', hooks: { publish: makePublish(c.env), safety: safetyHook(c.env), enrich: enrichHook(c.env), notify: notifyHook(c.env) } })
         .catch((e) => console.error('first capture failed', e)),
     );
   } catch { /* no execution context: the cron trigger will capture */ }

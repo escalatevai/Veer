@@ -148,7 +148,7 @@ export async function runIngest(
   db: D1Database,
   opts: {
     workspaceId?: string; trigger: 'cron' | 'manual'; maxFeeds?: number; fetcher?: typeof fetchFeed;
-    hooks?: { publish?: Publish; enrich?: (wsId: string) => Promise<unknown>; notify?: NotifyAlert };
+    hooks?: { publish?: Publish; enrich?: (wsId: string) => Promise<unknown>; safety?: (wsId: string) => Promise<unknown>; notify?: NotifyAlert };
   } = {
     trigger: 'cron',
   },
@@ -176,6 +176,7 @@ export async function runIngest(
       .all<OutletRow>();
     if (!outlets.length) {
       // Nothing to fetch, but manual/imported coverage can still trip alert rules.
+      await opts.hooks?.safety?.(ws.id).catch(() => undefined);
       await evaluateAlerts(db, ws.id, new Date(), opts.hooks?.publish, opts.hooks?.notify).catch(() => undefined);
       await opts.hooks?.enrich?.(ws.id).catch(() => undefined);
       continue;
@@ -274,6 +275,7 @@ export async function runIngest(
     if (run.fresh > 0) await opts.hooks?.publish?.(ws.id, { type: 'articles.new', count: run.fresh });
     await opts.hooks?.publish?.(ws.id, { type: 'capture.done' });
     try {
+      await opts.hooks?.safety?.(ws.id);
       await evaluateAlerts(db, ws.id, new Date(), opts.hooks?.publish, opts.hooks?.notify);
       await opts.hooks?.enrich?.(ws.id);
     } catch (e) {
