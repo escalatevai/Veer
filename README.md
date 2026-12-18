@@ -21,6 +21,7 @@ A Cloudflare-native platform for Malaysian PR teams: find relevant coverage quic
 | **Client sharing** | A report is **frozen when sent for review**; approvers and the client see exactly that snapshot. Sharing requires approval (configurable). Links are unguessable, expire, are stored hashed, can be revoked, and any edit revokes the link and cancels the review. |
 | **Emerging stories** | Auto-ranked stories by momentum (volume + speed), spread (outlets/languages) and analyst-tagged risk, with a 24h timeline and a suggested action. No rule setup needed; it is a routing aid, not a prediction. |
 | **Crisis alerts** | *Spike* rules (stories in window vs. baseline, with multiplier, minimum, cooldown) and *keyword* rules (every new story on a priority topic, e.g. `boikot OR 抵制`). Dry-run a spike rule against current data before relying on it. Alerts are acknowledged/resolved with a required note, can raise tasks, and can post to a signed webhook. |
+| **Alert notifications** | Each user chooses how to get new alerts: **email**, **Telegram**, or both (Setup → Notifications). A link code connects Telegram to the user's chat. Users can also opt in to a **daily briefing email** with the last 24 hours, top stories, open alerts and capture health (once per Malaysia Time day after the configured hour). Every send is logged. Needs email/Telegram secrets (see Deploy); preferences save even before the server is configured. |
 | **Realtime** | One Durable Object per workspace (WebSocket Hibernation). New alerts, captures and AI results are pushed to open browsers; toasts for alerts, live dashboard/alert lists, auto-reconnect with backoff. Origin and session are checked on the socket. |
 | **Workers AI (opt-in)** | Off by default per workspace. When enabled by an owner: sentiment **suggestions**, English translations of BM/中文 headlines, **cross-language duplicate suggestions** (multilingual embeddings, cosine similarity), and a **draft** report summary written only from the measured figures. AI output is stored in separate columns, labelled *AI* in the UI, and never enters Measured or Analyst-tagged until a person accepts it. Every call is logged; there is a per-workspace daily budget and a failure circuit-breaker. Model output is schema-validated (hallucinated ids and invalid labels are dropped). |
 | **Enterprise controls** | Scoped **API keys** (viewer/analyst/manager, shown once, stored hashed, revocable, named in audit); per-principal **rate limiting**; configurable **data retention** with audited purge; audit **CSV export**; request-ID + structured JSON logs; CSP and security headers; PBKDF2 passwords, hashed sessions, login throttling. |
@@ -93,7 +94,20 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-The cron trigger (`*/5 * * * *`) is declared in `wrangler.jsonc`; each run captures feeds, evaluates alerts, runs AI enrichment (if enabled) and purges expired data. The Durable Object class `WorkspaceHub` and the `AI` binding are declared there too. Passwords use PBKDF2-SHA256 (100k iterations, the Workers WebCrypto maximum); sessions are random tokens stored hashed in D1 with `HttpOnly`, `SameSite=Lax` cookies plus an Origin check on writes. Login attempts are rate-limited per email+IP.
+The cron trigger (`*/5 * * * *`) is declared in `wrangler.jsonc`; each run captures feeds, evaluates alerts, runs AI enrichment (if enabled), purges expired data, and sends due daily briefing emails.
+
+**Alert email and Telegram (optional).** Email uses a Resend-compatible HTTP API (`https://api.resend.com/emails`).
+
+```bash
+npx wrangler secret put EMAIL_API_KEY                         # provider API key
+# set EMAIL_FROM as a var in wrangler.jsonc, e.g. "Veer <alerts@yourdomain.com>" on a verified domain
+npx wrangler secret put TELEGRAM_BOT_TOKEN                    # from @BotFather
+# set TELEGRAM_BOT_USERNAME as a var, e.g. "your_veer_bot"
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET               # random string, same value in setWebhook below
+curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://veer.khaliffhaned.workers.dev/api/telegram/webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>"
+```
+
+Without these secrets the app still works. Users can save their choices, and the Setup page says what is missing. Alert delivery uses the user's own preference. Evolution: emails carry the alert title, rule name and a link to Veer; Telegram messages carry the same. Send failures are logged and never block alert creation. The daily briefing hour is set by `BRIEFING_HOUR_MYT` (default 8, Malaysia Time). The Durable Object class `WorkspaceHub` and the `AI` binding are declared there too. Passwords use PBKDF2-SHA256 (100k iterations, the Workers WebCrypto maximum); sessions are random tokens stored hashed in D1 with `HttpOnly`, `SameSite=Lax` cookies plus an Origin check on writes. Login attempts are rate-limited per email+IP.
 
 ## Layout
 

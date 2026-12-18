@@ -29,6 +29,9 @@
   "ai": { "binding": "AI" },
   "vars": {
     "ALLOW_SIGNUP": "true",
+    // Public app URL for links in emails, and the Malaysia Time hour for the daily briefing email.
+    "APP_URL": "https://veer.khaliffhaned.workers.dev",
+    "BRIEFING_HOUR_MYT": "8",
     // Workers AI: one suitable model per feature (all run through the AI binding above).
     "AI_EMBED_MODEL": "@cf/baai/bge-m3",
     "AI_MERGE_THRESHOLD": "0.82",

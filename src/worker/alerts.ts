@@ -3,6 +3,7 @@ import { parseQuery } from '../shared/text';
 import { audit, jparse, nowIso, SYSTEM, uid } from './db';
 import { isSafeFeedUrl } from './net';
 import type { Publish } from './realtime';
+import type { NotifyAlert } from './notify';
 
 export interface RuleRow {
   id: string;
@@ -32,7 +33,7 @@ export function spikeParams(raw: string): SpikeParams {
   };
 }
 
-export async function evaluateAlerts(db: D1Database, wsId: string, now = new Date(), publish?: Publish): Promise<number> {
+export async function evaluateAlerts(db: D1Database, wsId: string, now = new Date(), publish?: Publish, notify?: NotifyAlert): Promise<number> {
   const { results: rules } = await db
     .prepare('SELECT * FROM alert_rules WHERE workspace_id = ? AND enabled = 1')
     .bind(wsId)
@@ -43,8 +44,8 @@ export async function evaluateAlerts(db: D1Database, wsId: string, now = new Dat
     if (!parsed.match) continue;
     try {
       created += rule.type === 'spike'
-        ? await evalSpike(db, rule, parsed.match, now, publish)
-        : await evalKeyword(db, rule, parsed.match, now, publish);
+        ? await evalSpike(db, rule, parsed.match, now, publish, notify)
+        : await evalKeyword(db, rule, parsed.match, now, publish, notify);
     } catch (e) {
       await audit(db, wsId, SYSTEM, 'alerts.rule_error', 'alert_rule', rule.id, { error: String((e as Error).message) });
     }
@@ -53,7 +54,7 @@ export async function evaluateAlerts(db: D1Database, wsId: string, now = new Dat
   return created;
 }
 
-async function evalSpike(db: D1Database, rule: RuleRow, match: string, now: Date, publish?: Publish): Promise<number> {
+async function evalSpike(db: D1Database, rule: RuleRow, match: string, now: Date, publish?: Publish, notify?: NotifyAlert): Promise<number> {
   const p = spikeParams(rule.params);
   const winStart = isoMinutesAgo(p.window_minutes, now);
   const baseStart = isoDaysAgo(p.baseline_days, now);
@@ -84,12 +85,13 @@ async function evalSpike(db: D1Database, rule: RuleRow, match: string, now: Date
     detail: { ...v, window_minutes: p.window_minutes, baseline_days: p.baseline_days, sample },
     now,
     publish,
+    notify,
   }))
     ? 1
     : 0;
 }
 
-async function evalKeyword(db: D1Database, rule: RuleRow, match: string, now: Date, publish?: Publish): Promise<number> {
+async function evalKeyword(db: D1Database, rule: RuleRow, match: string, now: Date, publish?: Publish, notify?: NotifyAlert): Promise<number> {
   // Only look at articles captured since the last evaluation (first run: last hour), and ignore
   // old stories that merely arrived late, so a backfill does not fire a burst of stale alerts.
   const since = rule.last_evaluated_at ?? isoMinutesAgo(60, now);
@@ -110,6 +112,7 @@ async function evalKeyword(db: D1Database, rule: RuleRow, match: string, now: Da
       detail: { article_id: r.id, group_id: r.group_id, outlet: r.outlet_name, url: r.url, language: r.language },
       now,
       publish,
+      notify,
     });
     if (ok) n++;
   }
@@ -119,7 +122,7 @@ async function evalKeyword(db: D1Database, rule: RuleRow, match: string, now: Da
 async function createAlert(
   db: D1Database,
   rule: RuleRow,
-  a: { title: string; dedupeKey: string; detail: Record<string, unknown>; now: Date; publish?: Publish },
+  a: { title: string; dedupeKey: string; detail: Record<string, unknown>; now: Date; publish?: Publish; notify?: NotifyAlert },
 ): Promise<string | null> {
   // Spike cooldown: suppress if this rule alerted recently, whatever the bucket.
   if (rule.type === 'spike') {
@@ -148,6 +151,13 @@ async function createAlert(
   });
   await a.publish?.(rule.workspace_id, { type: 'alert.created', id, severity: rule.severity, title: a.title });
   if (rule.notify_webhook) await sendWebhook(db, rule.workspace_id, id, rule, a.title, a.detail);
+  if (a.notify) {
+    try {
+      await a.notify(rule.workspace_id, { id, title: a.title, severity: rule.severity, rule_name: rule.name, triggered_at: a.now.toISOString(), detail: a.detail });
+    } catch (e) {
+      console.warn('alert notify failed', String((e as Error).message));
+    }
+  }
   return id;
 }
 

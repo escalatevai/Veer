@@ -10,6 +10,7 @@ import { parseQuery } from '../../shared/text';
 import { evaluateSpike } from '../../shared/stats';
 import { isoDaysAgo, isoMinutesAgo } from '../../shared/stats';
 import { makePublish } from '../realtime';
+import { notifyHook } from '../hooks';
 import { csvResponse, toCsv } from '../util';
 
 export const alerts = new Hono<AppEnv>();
@@ -114,7 +115,7 @@ alerts.post('/rules/test', requireRole('manager'), async (c) => {
 });
 
 alerts.post('/evaluate', requireRole('manager'), async (c) => {
-  const n = await evaluateAlerts(c.env.DB, c.get('wsId'), new Date(), makePublish(c.env));
+  const n = await evaluateAlerts(c.env.DB, c.get('wsId'), new Date(), makePublish(c.env), notifyHook(c.env));
   return c.json({ created: n });
 });
 

@@ -657,7 +657,7 @@ export function Alerts() {
 
   return (
     <>
-      <PageHeader title="Alerts" description="Crisis signals from your rules, with an audit trail for every decision." />
+      <PageHeader title="Alerts" description="Crisis signals from your rules, with an audit trail for every decision." actions={<Button asChild variant="secondary"><Link to="/setup">Notification settings</Link></Button>} />
       <ErrorBox message={err ?? list.error ?? rules.error} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-xl border border-border bg-surface p-1 shadow-card">

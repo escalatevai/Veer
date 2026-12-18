@@ -12,6 +12,7 @@ import { audit, jparse, nowIso, SYSTEM, uid } from './db';
 import { evaluateAlerts } from './alerts';
 import { fetchFeed, fetchSourceItems, type CaptureType, type FeedItem } from './sources';
 import type { Publish } from './realtime';
+import type { NotifyAlert } from './notify';
 
 export { parseFeed, fetchFeed } from './sources';
 export type { FeedItem } from './sources';
@@ -134,7 +135,7 @@ export async function runIngest(
   db: D1Database,
   opts: {
     workspaceId?: string; trigger: 'cron' | 'manual'; maxFeeds?: number; fetcher?: typeof fetchFeed;
-    hooks?: { publish?: Publish; enrich?: (wsId: string) => Promise<unknown> };
+    hooks?: { publish?: Publish; enrich?: (wsId: string) => Promise<unknown>; notify?: NotifyAlert };
   } = {
     trigger: 'cron',
   },
@@ -162,7 +163,7 @@ export async function runIngest(
       .all<OutletRow>();
     if (!outlets.length) {
       // Nothing to fetch, but manual/imported coverage can still trip alert rules.
-      await evaluateAlerts(db, ws.id, new Date(), opts.hooks?.publish).catch(() => undefined);
+      await evaluateAlerts(db, ws.id, new Date(), opts.hooks?.publish, opts.hooks?.notify).catch(() => undefined);
       await opts.hooks?.enrich?.(ws.id).catch(() => undefined);
       continue;
     }
@@ -260,7 +261,7 @@ export async function runIngest(
     if (run.fresh > 0) await opts.hooks?.publish?.(ws.id, { type: 'articles.new', count: run.fresh });
     await opts.hooks?.publish?.(ws.id, { type: 'capture.done' });
     try {
-      await evaluateAlerts(db, ws.id, new Date(), opts.hooks?.publish);
+      await evaluateAlerts(db, ws.id, new Date(), opts.hooks?.publish, opts.hooks?.notify);
       await opts.hooks?.enrich?.(ws.id);
     } catch (e) {
       await audit(db, ws.id, SYSTEM, 'alerts.or_ai_failed', null, null, { error: String((e as Error).message) });

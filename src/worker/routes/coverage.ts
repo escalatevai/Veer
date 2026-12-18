@@ -12,7 +12,7 @@ import { sourceHealth } from '../sources';
 import { freshness } from '../../shared/stats';
 import type { Lang } from '../../shared/text';
 import { makePublish } from '../realtime';
-import { enrichHook } from '../hooks';
+import { enrichHook, notifyHook } from '../hooks';
 
 export const coverage = new Hono<AppEnv>();
 coverage.use('*', requireAuth);
@@ -248,7 +248,7 @@ coverage.get('/capture/status', async (c) => {
 
 coverage.post('/capture/run', requireRole('manager'), async (c) => {
   const publish = makePublish(c.env);
-  const s = await runIngest(c.env.DB, { workspaceId: c.get('wsId'), trigger: 'manual', hooks: { publish, enrich: enrichHook(c.env) } });
+  const s = await runIngest(c.env.DB, { workspaceId: c.get('wsId'), trigger: 'manual', hooks: { publish, enrich: enrichHook(c.env), notify: notifyHook(c.env) } });
   await audit(c.env.DB, c.get('wsId'), actor(c), 'capture.run_manual', null, null, { ...s });
   return c.json(s);
 });

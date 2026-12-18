@@ -15,9 +15,11 @@ import { insights } from './routes/insights';
 import { amec } from './routes/amec';
 import { sources } from './routes/sources';
 import { intel } from './routes/intel';
+import { notifications, telegramWebhook } from './routes/notifications';
 import { requireAuth } from './auth';
 import { makePublish } from './realtime';
-import { enrichHook } from './hooks';
+import { enrichHook, notifyHook } from './hooks';
+import { sendDailyBriefings } from './notify';
 import { purgeExpired } from './maintenance';
 
 export { WorkspaceHub } from './hub';
@@ -57,6 +59,8 @@ api.route('/insights', insights);
 api.route('/amec', amec);
 api.route('/sources', sources);
 api.route('/intel', intel);
+api.route('/notifications', notifications);
+api.route('/telegram', telegramWebhook);
 api.get('/realtime', requireAuth, async (c) => {
   if (c.req.header('upgrade') !== 'websocket') return c.json({ error: 'Expected a WebSocket upgrade' }, 426);
   // Browsers do not apply CORS to WebSockets, so the Origin must be checked explicitly.
@@ -86,11 +90,14 @@ export default {
   // Cron: capture feeds, dedupe, then evaluate alert rules (see wrangler.jsonc triggers).
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(
-      runIngest(env.DB, { trigger: 'cron', hooks: { publish: makePublish(env), enrich: enrichHook(env) } })
+      runIngest(env.DB, { trigger: 'cron', hooks: { publish: makePublish(env), enrich: enrichHook(env), notify: notifyHook(env) } })
         .then((s) => console.log('ingest', JSON.stringify(s)))
         .catch((e) => console.error('ingest failed', e))
         .then(() => purgeExpired(env.DB))
-        .then((p) => console.log('maintenance', JSON.stringify(p)), (e) => console.error('maintenance failed', e)),
+        .then((p) => console.log('maintenance', JSON.stringify(p)), (e) => console.error('maintenance failed', e))
+        .then(() => sendDailyBriefings(env, env.DB))
+        .then((b) => console.log('briefing', JSON.stringify(b)))
+        .catch((e) => console.error('briefing failed', e)),
     );
   },
 } satisfies ExportedHandler<Env>;

@@ -92,6 +92,108 @@ export function Contacts() {
   );
 }
 
+// ───────────── Notifications (per-user) ─────────────
+function NotificationsCard() {
+  const { me } = useMe();
+  const n = useLoad(() => api('GET', '/notifications'), []);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [link, setLink] = useState<any>(null);
+
+  const run = async (key: string, fn: () => Promise<any>, ok?: (r: any) => string | null) => {
+    if (busy) return;
+    setBusy(key); setErr(null);
+    try { const r = await fn(); setMsg(ok ? ok(r) : null); n.reload(); }
+    catch (e) { setErr((e as Error).message); }
+    finally { setBusy(null); }
+  };
+  const patch = (b: any, okMsg = 'Saved.') => run('save', () => api('PATCH', '/notifications', b), () => okMsg);
+
+  const d = n.data;
+  const p = d?.preferences;
+  const cfg = d?.config;
+
+  return (
+    <Card title="Notifications" description="Choose how you get new alerts, and get the daily briefing in your inbox.">
+      <ErrorBox message={err ?? n.error} />
+      {msg && <Notice role="status">{msg}</Notice>}
+      {n.loading && !d ? <Loading /> : !d || !p || !cfg ? null : (
+        <div className="stack">
+          <div className="rounded-xl border border-border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Checkbox id="n-email" checked={p.notify_email} disabled={busy === 'save'} onCheckedChange={(v) => patch({ notify_email: !!v }, v ? 'Email alerts turned on.' : 'Email alerts turned off.')} />
+                <Label htmlFor="n-email" className="text-sm font-medium">Email me new alerts</Label>
+              </div>
+              <Button size="sm" variant="secondary" disabled={busy === 'test-email' || !cfg.email_configured} onClick={() => run('test-email', () => api('POST', '/notifications/test', { channel: 'email' }), () => `Test email sent to ${d.email}.`)}>
+                {busy === 'test-email' ? 'Sending…' : 'Send test email'}
+              </Button>
+            </div>
+            <p className="small muted" style={{ margin: '8px 0 0' }}>
+              {cfg.email_configured
+                ? `New alerts go to ${d.email}. Each alert includes the rule and a link to open Veer.`
+                : 'Email delivery is not set up on this server yet. The operator must set EMAIL_API_KEY and EMAIL_FROM. You can still save your choice; it starts working once email is configured.'}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {p.telegram_linked
+                  ? <><Checkbox id="n-tg" checked={p.notify_telegram} disabled={busy === 'save'} onCheckedChange={(v) => patch({ notify_telegram: !!v }, v ? 'Telegram alerts turned on.' : 'Telegram alerts turned off.')} /><Label htmlFor="n-tg" className="text-sm font-medium">Telegram me new alerts</Label><Badge tone="ok">Connected</Badge></>
+                  : <span className="text-sm font-medium">Telegram alerts</span>}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {p.telegram_linked ? (
+                  <>
+                    <Button size="sm" variant="secondary" disabled={busy === 'test-tg' || !cfg.telegram_configured} onClick={() => run('test-tg', () => api('POST', '/notifications/test', { channel: 'telegram' }), () => 'Test message sent on Telegram.')}>
+                      {busy === 'test-tg' ? 'Sending…' : 'Send test message'}
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy === 'unlink'} onClick={() => { setLink(null); run('unlink', () => api('POST', '/notifications/telegram/unlink'), () => 'Telegram disconnected.'); }}>Disconnect</Button>
+                  </>
+                ) : (
+                  <Button size="sm" variant="secondary" disabled={busy === 'link' || !cfg.telegram_configured} onClick={() => run('link', async () => { const r = await api('POST', '/notifications/telegram/link'); setLink(r); return r; }, () => null)}>
+                    {busy === 'link' ? 'Preparing…' : 'Connect Telegram'}
+                  </Button>
+                )}
+              </div>
+            </div>
+            {!p.telegram_linked && link && (
+              <div className="mt-3 rounded-lg border border-border bg-surface-2/60 p-3 text-sm">
+                <div>{link.instructions}</div>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  {link.deep_link && <a href={link.deep_link} target="_blank" rel="noopener noreferrer" className="font-medium">Open Telegram chat</a>}
+                  <span className="small muted">Code: <code>{link.code}</code> (expires in 15 minutes)</span>
+                </div>
+                <p className="small muted" style={{ margin: '6px 0 0' }}>After you tap Start in Telegram, this page shows “Connected”. Then refresh this page.</p>
+              </div>
+            )}
+            <p className="small muted" style={{ margin: '8px 0 0' }}>
+              {!cfg.telegram_configured
+                ? 'Telegram delivery is not set up on this server yet. The operator must set TELEGRAM_BOT_TOKEN.'
+                : p.telegram_linked
+                  ? 'Alerts arrive in your Telegram chat with the same title and a link to Veer.'
+                  : 'Link your Telegram once. Then turn on Telegram alerts here.'}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border p-4">
+            <div className="flex items-center gap-2">
+              <Checkbox id="n-brief" checked={p.briefing_email} disabled={busy === 'save'} onCheckedChange={(v) => patch({ briefing_email: !!v }, v ? 'Daily briefing email turned on.' : 'Daily briefing email turned off.')} />
+              <Label htmlFor="n-brief" className="text-sm font-medium">Email me the daily briefing</Label>
+            </div>
+            <p className="small muted" style={{ margin: '8px 0 0' }}>
+              One email each day after {String(cfg.briefing_hour_myt).padStart(2, '0')}:00 Malaysia time: last 24 hours of stories, top stories, open alerts and capture health. Sent to {d.email}.
+            </p>
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>Signed in as {me.user.name} ({me.user.email}). These settings are for you only.</p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 // ───────────── Setup: entities, team, workspace, audit ─────────────
 export function Setup() {
   const { me, reload } = useMe();
@@ -113,6 +215,7 @@ export function Setup() {
   return (
     <>
       <PageHeader title="Setup" description="Brands, team, roles, AI limits, webhooks, retention and the audit trail." />
+      <NotificationsCard />
       <ErrorBox message={err ?? ents.error ?? members.error ?? audit.error} />
       <Card title="Brands, competitors, spokespeople and topics">
         <p className="small muted">Give each entity every name people use for it: Bahasa Malaysia, English, Chinese, abbreviations. Reports use these for share of voice. <em>Excluded terms</em> remove look-alikes.</p>

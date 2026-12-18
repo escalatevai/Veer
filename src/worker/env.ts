@@ -17,6 +17,17 @@ export interface Env {
   AI_MODEL_INSIGHTS?: string;
   AI_MODEL_AMEC?: string;
   AI_MODEL_CHAT?: string;
+  /** Alert email delivery (Resend-compatible HTTP API). Optional: email stays off when unset. */
+  EMAIL_API_KEY?: string;
+  EMAIL_FROM?: string;
+  /** Public app URL used in email links. Defaults to the production Worker URL. */
+  APP_URL?: string;
+  /** Telegram bot for alert delivery. Optional: Telegram stays off when unset. */
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_BOT_USERNAME?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
+  /** Malaysia Time hour (0-23) for the daily briefing email. Default 8. */
+  BRIEFING_HOUR_MYT?: string;
 }
 
 export type Role = 'viewer' | 'analyst' | 'manager' | 'owner';

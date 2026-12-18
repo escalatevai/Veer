@@ -7,16 +7,13 @@ export const briefing = new Hono<AppEnv>();
 briefing.use('*', requireAuth);
 
 /** 24-hour executive briefing: measured totals with prior-day comparison, mix, top stories, alerts and capture state. */
-briefing.get('/', async (c) => {
-  const db = c.env.DB;
-  const wsId = c.get('wsId');
-  const now = new Date();
+export async function computeBriefing(db: D1Database, wsId: string, now = new Date()) {
   const since = isoMinutesAgo(24 * 60, now);
   const prevSince = isoMinutesAgo(48 * 60, now);
   const staleBefore = isoMinutesAgo(6 * 60, now);
 
-  const one = async <T>(sql: string, ...p: unknown[]) => db.prepare(sql).bind(...p).first<T>();
-  const all = async <T>(sql: string, ...p: unknown[]) => (await db.prepare(sql).bind(...p).all<T>()).results;
+  const one = async <T,>(sql: string, ...p: unknown[]) => db.prepare(sql).bind(...p).first<T>();
+  const all = async <T,>(sql: string, ...p: unknown[]) => (await db.prepare(sql).bind(...p).all<T>()).results;
 
   const [cur, prev, byLang, byKind, topOutlets, topStories, sent, feedRow, alertRow, alertRows, lastRun] = await Promise.all([
     one<{ articles: number; stories: number; outlets: number }>(
@@ -77,7 +74,7 @@ briefing.get('/', async (c) => {
     ),
   ]);
 
-  return c.json({
+  return {
     generated_at: now.toISOString(),
     window: { hours: 24, since, until: now.toISOString() },
     totals: { articles: cur?.articles ?? 0, stories: cur?.stories ?? 0, outlets: cur?.outlets ?? 0 },
@@ -94,5 +91,9 @@ briefing.get('/', async (c) => {
       feeds_enabled: feedRow?.enabled ?? 0, feeds_failing: feedRow?.failing ?? 0, feeds_stale: feedRow?.stale ?? 0,
       last_run_finished_at: lastRun?.finished_at ?? null, last_run_items_new: lastRun?.items_new ?? 0,
     },
-  });
+  };
+}
+
+briefing.get('/', async (c) => {
+  return c.json(await computeBriefing(c.env.DB, c.get('wsId'), new Date()));
 });
