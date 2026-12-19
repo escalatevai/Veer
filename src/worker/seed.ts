@@ -42,6 +42,10 @@ const STARTER: Starter[] = [
 
 export const STARTER_OUTLETS = STARTER;
 
+// A fixed demo/id placeholder used by the sign-up guard so the first real account
+// can bootstrap the install without treating this placeholder as a real user.
+export const OPEN_USER = { id: '00000000-0000-0000-0000-000000000001' };
+
 export async function seedStarterOutlets(db: D1Database, wsId: string): Promise<number> {
   const stmts = STARTER.map((o) =>
     db
