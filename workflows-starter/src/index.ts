@@ -35,6 +35,7 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 				],
 			};
 		});
+		console.info(`fetched ${files.files.length} files`);
 
 		// You can optionally have a Workflow wait for additional data:
 		// human approval or an external webhook or HTTP request, before progressing.
@@ -43,11 +44,13 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 			type: 'approval', // define an optional key to switch on
 			timeout: '1 minute', // keep it short for the example!
 		});
+		console.info(`approval event received: ${JSON.stringify(waitForApproval)}`);
 
 		const apiResponse = await step.do('some other step', async () => {
 			let resp = await fetch('https://api.cloudflare.com/client/v4/ips');
 			return await resp.json<any>();
 		});
+		console.info('Cloudflare IPs response received', apiResponse);
 
 		await step.sleep('wait on something', '1 minute');
 
