@@ -1,0 +1,3 @@
+[submodule "Veer"]
+	path = Veer
+	url = https://github.com/escalatevai/Veer.git
