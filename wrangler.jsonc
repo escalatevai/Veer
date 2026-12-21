@@ -1,5 +1,4 @@
 {
-  // Veer: Malaysian media intelligence on Cloudflare Workers + D1.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "veer",
   "main": "src/worker/index.ts",
@@ -8,45 +7,35 @@
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // API requests always hit the Worker; everything else is static SPA.
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "veer",
-      // Production D1 database in the Cloudflare account.
       "database_id": "e07e3f9c-8246-44c0-b954-1d19079dbe17",
       "migrations_dir": "migrations"
     }
   ],
-  // Feed capture + alert evaluation every 5 minutes.
   "triggers": { "crons": ["*/5 * * * *"] },
-  // Realtime: one Durable Object per workspace (SQLite-backed class; works on the free plan).
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "WorkspaceHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceHub"] }],
-  // Workers AI. Model ids are overridable below; check the catalogue and your plan's availability.
   "ai": { "binding": "AI" },
   "vars": {
     "ALLOW_SIGNUP": "true",
-    // Public app URL for links in emails, and the Malaysia Time hour for the daily briefing email.
     "APP_URL": "https://veer.khaliffhaned.workers.dev",
     "BRIEFING_HOUR_MYT": "8",
-    // Tor-to-HTTP gateway domain for reading .onion links (tor2web style).
     "ONION_GATEWAY": "tor2web.to",
-    // Workers AI: one suitable model per feature (all run through the AI binding above).
     "AI_EMBED_MODEL": "@cf/baai/bge-m3",
     "AI_MERGE_THRESHOLD": "0.82",
-    // SEA-LION: tuned for Southeast Asian languages. Best for bulk sentiment labels and headline translation.
     "AI_MODEL_CLASSIFY": "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
     "AI_MODEL_TRANSLATE": "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
-    // Qwen 3.8 27B: strong multilingual writing for reports, briefings, insights and AMEC narratives.
     "AI_MODEL_SUMMARY": "@cf/qwen/qwen3.8-27b",
     "AI_MODEL_BRIEFING": "@cf/qwen/qwen3.8-27b",
     "AI_MODEL_INSIGHTS": "@cf/qwen/qwen3.8-27b",
     "AI_MODEL_AMEC": "@cf/qwen/qwen3.8-27b",
-    // Llama 3.3 70B: general assistant chat.
     "AI_MODEL_CHAT": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "services": [{ "binding": "SCRAPER", "service": "scraper" }]
 }

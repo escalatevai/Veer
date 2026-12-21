@@ -16,6 +16,7 @@ import { amec } from './routes/amec';
 import { sources } from './routes/sources';
 import { intel } from './routes/intel';
 import { notifications, telegramWebhook } from './routes/notifications';
+import scrape from './routes/scrape';
 import { requireAuth } from './auth';
 import { makePublish } from './realtime';
 import { enrichHook, notifyHook, safetyHook } from './hooks';
@@ -68,6 +69,7 @@ api.get('/realtime', requireAuth, async (c) => {
   if (!origin || new URL(origin).host !== new URL(c.req.url).host) return c.json({ error: 'Cross-origin WebSocket blocked' }, 403);
   return c.env.HUB.get(c.env.HUB.idFromName(c.get('wsId'))).fetch(new Request('https://hub/ws', c.req.raw));
 });
+api.route('/articles/scrape', scrape);
 api.route('/', coverage);
 api.route('/', workflow);
 

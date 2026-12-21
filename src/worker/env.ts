@@ -30,7 +30,15 @@ export interface Env {
   BRIEFING_HOUR_MYT?: string;
   /** Tor-to-HTTP gateway domain for reading .onion links (tor2web style). Default tor2web.to. */
   ONION_GATEWAY?: string;
+
+  /** Remote scraper Worker. Optional: when wired via wrangler [[services]], the scrape route calls it first. */
+  SCRAPER?: Fetcher | { fetch?(url: string | Request, init?: RequestInit): Promise<Response> };
+  /** Secret key for the remote scraper Worker. Stored with wrangler secret put SCRAPER_KEY. */
+  SCRAPER_KEY?: string;
+  /** Optional override for the remote scraper endpoint path, e.g. "/scrape". Default "/scrape". */
+  SCRAPER_URL?: string;
 }
+
 
 export type Role = 'viewer' | 'analyst' | 'manager' | 'owner';
 export const ROLE_RANK: Record<Role, number> = { viewer: 0, analyst: 1, manager: 2, owner: 3 };
