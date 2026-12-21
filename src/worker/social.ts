@@ -101,6 +101,13 @@ function meta(html: string, names: string[]): string | null {
   return null;
 }
 
+export function extractDescription(html: string, max = 2000): string | null {
+  const raw = meta(html, ["description", "og:description", "twitter:description"]);
+  if (!raw) return null;
+  const cleaned = cleanShort(raw, max);
+  return cleaned || null;
+}
+
 function decode(s: string): string {
   return stripHtml(s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n)))));
 }
@@ -110,7 +117,7 @@ function cleanShort(s: string | null, max = 400): string {
   return stripHtml(s).replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-function previewFromHtml(html: string, platform: SocialPlatform, fallbackTitle: string): SocialPreview {
+export function previewFromHtml(html: string, platform: SocialPlatform, fallbackTitle: string): SocialPreview {
   const ogTitle = cleanShort(meta(html, ['og:title', 'twitter:title']));
   const ogDesc = cleanShort(meta(html, ['og:description', 'twitter:description', 'description']), 2000);
   const authorRaw = meta(html, ['article:author', 'author', 'twitter:creator', 'og:site_name']);

@@ -18,7 +18,7 @@ export { parseFeed, fetchFeed } from './sources';
 export type { FeedItem } from './sources';
 
 export type OutletKind = 'online' | 'print' | 'broadcast' | 'blog' | 'social' | 'wire';
-export type Origin = 'feed' | 'manual' | 'import' | 'demo';
+export type Origin = 'feed' | 'manual' | 'import' | 'demo' | 'scraping';
 // Wider bucket for where the coverage came from. kind is the channel; source_type names the source family.
 export type SourceType = 'news' | 'social' | 'chat' | 'forum' | 'darkweb';
 export const SOURCE_TYPES: SourceType[] = ['news', 'social', 'chat', 'forum', 'darkweb'];
@@ -42,6 +42,7 @@ export interface ArticleInput {
   languageHint?: Lang[];   // outlet's declared languages; used only when detection is inconclusive
   sourceType?: SourceType;
   author?: string | null;
+  scrape_meta?: string | null;
 }
 
 export interface InsertResult {
@@ -110,13 +111,13 @@ export async function insertArticle(
   await db
     .prepare(
       `INSERT INTO articles (id, workspace_id, outlet_id, outlet_name, kind, origin, url, canonical_url, title, snippet,
-         language, language_confidence, published_at, fetched_at, ts, group_id, search_text, source_type, author)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         language, language_confidence, published_at, fetched_at, ts, group_id, search_text, source_type, author, scrape_meta)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     )
     .bind(
       id, wsId, a.outletId ?? null, a.outletName, a.kind, a.origin, a.url ?? null, canonical, title, snippet,
       det.lang, det.confidence, publishedAt, fetchedAt, publishedAt ?? fetchedAt, groupId,
-      toSearchText(`${title} ${snippet ?? ''}`), sourceType, author,
+      toSearchText(`${title} ${snippet ?? ''}`), sourceType, author, a.scrape_meta ?? null,
     )
     .run();
   candidates.push({ groupId, tokens: titleTokens(title), canonical });
